@@ -67,6 +67,7 @@ input, textarea { caret-color: var(--red-line); }
 .site-header .brand-home img { width: 28px; height: 28px; }
 .site-header .socials { display: flex; align-items: center; gap: 4px; margin-right: -12px; }
 .site-header .socials a { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 12px; color: var(--soft); font: 400 16px/1 var(--pixel); text-transform: uppercase; text-decoration: none; white-space: nowrap; -webkit-font-smoothing: none; }
+.site-header .socials a[hidden] { display: none; }
 .site-header .socials svg { width: 20px; height: 20px; fill: currentColor; }
 .site-header .socials .github, .site-header .socials .discord { width: 44px; padding: 0; }
 .site-header .github span, .site-header .discord span { display: none; }
@@ -135,6 +136,11 @@ input, textarea { caret-color: var(--red-line); }
 }
 @media (max-width: 560px) {
   .site-header .brand-home span { display: none; }
+}
+
+/* With the staff-only Dashboard tab showing, the wordmark and the GitHub icon give way sooner. */
+@media (max-width: 860px) {
+  .site-header:has(.dashboard-link:not([hidden])) :is(.brand-home span, .github) { display: none; }
 }
 
 @media (max-width: 480px) {
