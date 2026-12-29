@@ -130,6 +130,16 @@ local world, taken at 1920×1080 and saved as WebP: the Mods menu (`mods.webp`),
 (`layout.webp`). Retake them, and update the module
 list in `mod.html.in`, when the mod's catalog or menu changes.
 
+## Clips
+
+`/clips/` lets signed-in players publish an MP4 exported from Cinnabar's replays, copy its link and delete it; staff
+also see reports there. Nothing is sent until the player confirms that the clip becomes public, and their username is
+shown only if they tick it. The API states and enforces the limits.
+
+`/clip/<id>` plays one clip. The generated `_redirects` file serves the same page (`clip.html`) for every ID, and
+`clip.js` reads the ID from the address, so link previews describe the page rather than the clip. The page is kept out
+of search. The mock backend records published clips without their video.
+
 ## Gameplay captures
 
 `assets/gameplay/` holds in-game screenshots from the

@@ -20,11 +20,11 @@ RENDER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(RENDER)
 
 ORIGIN = "https://cinnabar.gg"
-# Pages kept out of search: not-found pages and the staff dashboard.
-UNLISTED = {"404.html", "docs/modding/404.html", "dashboard/index.html"}
+# Pages kept out of search: not-found pages, the staff dashboard and the clip player.
+UNLISTED = {"404.html", "docs/modding/404.html", "dashboard/index.html", "clip.html"}
 # Files that repeat another page, and the address that page is indexed at.
 COPIES = {"marketplace/index.html": "/mods/", "docs/modding/introduction.html": "/docs/modding/"}
-SITE_PAGES = {"index.html": "/", "mod/index.html": "/mod/", "mods/index.html": "/mods/"}
+SITE_PAGES = {"index.html": "/", "mod/index.html": "/mod/", "mods/index.html": "/mods/", "clips/index.html": "/clips/"}
 
 
 class Head(HTMLParser):

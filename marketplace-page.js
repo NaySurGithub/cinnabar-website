@@ -52,5 +52,9 @@
     if (link) link.hidden = !shown;
   }
 
-  window.CinnabarPage = { safeStorage, connect, h, button, canOpenDashboard, showDashboardTab };
+  /** Every reason the API accepts for reporting a clip, with its label. */
+  const REPORT_REASONS = [['private', 'Shows private information'], ['harassment', 'Harassment or hate'], ['sexual', 'Sexual content'],
+    ['violent', 'Real violence'], ['stolen', 'Someone else’s video'], ['other', 'Something else']];
+
+  window.CinnabarPage = { safeStorage, connect, h, button, canOpenDashboard, showDashboardTab, REPORT_REASONS };
 })();

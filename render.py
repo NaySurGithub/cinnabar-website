@@ -41,9 +41,12 @@ WARNING = ("Cinnabar is a non-vanilla client and still in development. Its movem
            "Play on servers at your own risk.")
 # Each page template and where it is published.
 PAGES = (("index.html.in", "index.html"), ("mod.html.in", "mod/index.html"), ("mods.html.in", "mods/index.html"),
-         ("dashboard.html.in", "dashboard/index.html"), ("404.html.in", "404.html"))
-# Pages search engines must not list: the not-found page and the staff dashboard.
-UNLISTED = {"404.html", "dashboard/index.html"}
+         ("dashboard.html.in", "dashboard/index.html"), ("clips.html.in", "clips/index.html"), ("clip.html.in", "clip.html"),
+         ("404.html.in", "404.html"))
+# Pages search engines must not list: the not-found page, the staff dashboard and the player for unlisted clips.
+UNLISTED = {"404.html", "dashboard/index.html", "clip.html"}
+# Every clip's address shows the one player page, which reads the ID from the address.
+REDIRECTS = "/clip/* /clip 200\n"
 
 
 def build_book(repository, output, red, header):
@@ -211,8 +214,10 @@ def build(repository, output, marketplace_backend="http"):
     (output / "marketplace").mkdir(exist_ok=True)
     shutil.copyfile(output / "mods/index.html", output / "marketplace/index.html")
     for script in ("marketplace-core.js", "marketplace-mock.js", "marketplace-http.js",
-                   "marketplace-content.js", "marketplace-validation.js", "marketplace-page.js", "marketplace.js", "dashboard.js"):
+                   "marketplace-content.js", "marketplace-validation.js", "marketplace-page.js", "marketplace.js", "dashboard.js",
+                   "clip.js", "clips.js"):
         shutil.copyfile(HERE / script, output / script)
+    (output / "_redirects").write_text(REDIRECTS, encoding="utf-8")
     subprocess.run(["node", str(HERE / "build-validator.mjs"), str(output / "validator")], check=True)
     (output / "downloads.js").write_text("window.CINNABAR_DOWNLOADS = " + json.dumps(config) + ";\n")
     shutil.copyfile(HERE / "app.js", output / "app.js")
