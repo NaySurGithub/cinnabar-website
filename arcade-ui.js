@@ -74,15 +74,16 @@
     const source = document.getElementById(id);
     if (!source) return;
     const run = () => read(source);
-    new MutationObserver(run).observe(source, { childList: true, characterData: true, subtree: true });
+    new MutationObserver(run).observe(source, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['data-failed'] });
     run();
   }
   follow('online-count', node => score('online', firstToken(node.textContent)));
   follow('unique-count', node => score('unique', firstToken(node.textContent)));
-  follow('download-count', node => { const strong = node.querySelector('strong'); score('downloads', strong ? strong.textContent.trim() : ''); });
   // The summary follows the chart's range; the score line keeps the 24-hour figures only.
   const day = document.querySelector('[data-history-range="24h"]');
   follow('history-summary', node => {
+    // After a failure nobody knows how old the last figures are, so they go, and the trend that compares with them goes too.
+    if (node.dataset.failed === 'true') { score('peak', ''); score('average', ''); return; }
     if (day && day.getAttribute('aria-pressed') !== 'true') return;
     const parts = node.textContent.split('·').map(part => part.replace(/^[^\d]*/, '').trim());
     if (!node.textContent.trim()) return;

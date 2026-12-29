@@ -173,7 +173,7 @@
     role.addEventListener('change', describe);
     describe();
     const form = h('form', { class: 'sidebox', onsubmit: submit },
-      h('h2', {}, removal ? 'Remove ' + (removal.role === 'admin' ? 'Admin' : 'Contributor') + ' from ' + nameOf(removal.person) + '?'
+      h('h2', {}, removal ? ['Remove ' + (removal.role === 'admin' ? 'Admin' : 'Contributor') + ' from ', h('span', { class: 'figure' }, nameOf(removal.person)), '?']
         : account.role === 'owner' ? 'Add a role' : 'Add a contributor'),
       removal ? null : [account.role === 'owner' ? h('label', { class: 'field gap', for: 'role-choice' }, 'Role', role) : null,
         h('label', { class: 'field gap', for: 'role-name' }, nameLabel, name)],

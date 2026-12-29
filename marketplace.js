@@ -2,7 +2,7 @@
   'use strict';
   const M = window.CinnabarMarket;
   const C = window.CinnabarContent;
-  const { safeStorage, connect, h, button, table, showDashboardTab } = window.CinnabarPage;
+  const { safeStorage, connect, h, button, table, when, showDashboardTab } = window.CinnabarPage;
   const app = document.getElementById('app');
   const feedback = document.getElementById('feedback');
   const pageTitle = document.title; // Restored on every screen except a mod's own.
@@ -13,6 +13,7 @@
   const liveMode = backend.backend === 'http';
   let session = { account: null, library: [] };
   let sessionEpoch = 0;
+  let sessionFailed = false; // The account could not be read, which is not the same as being signed out.
   let removingLibrary = false;
   let generation = 0;
   let query = '';
@@ -118,7 +119,12 @@
   /** Build a recoverable failure without treating the last cached catalogue as live. */
   function failure(message) {
     return h('section', { class: 'empty', role: 'alert' }, h('h2', {}, 'The marketplace could not load.'),
-      h('p', {}, message || 'Please retry.'), button('Try again', render, 'btn primary', 'retry'));
+      h('p', {}, message || 'Please retry.'), button('Try again', retry, 'btn primary', 'retry'));
+  }
+
+  /** Read the account again and redraw, so one key recovers whichever of the two failed. */
+  async function retry() {
+    await loadSession(); await render();
   }
 
   /** Say that one mod is gone, which is not an outage: the way forward is the catalogue and not another try. */
@@ -143,6 +149,8 @@
   }
 
   const REASONS = { broken: 'It doesn’t work', advantage: 'Unfair advantage', malicious: 'Harmful', stolen: 'Someone else’s work', other: 'Something else' };
+  /** Let a long version break after its dots and dashes before anything else. */
+  const breakable = version => String(version).split(/(?<=[.-])/).flatMap((part, at) => at ? [h('wbr'), part] : [part]);
   /** Start a word such as a role with a capital, for display only. */
   const titled = word => String(word || '').charAt(0).toUpperCase() + String(word || '').slice(1);
 
@@ -157,7 +165,8 @@
   async function loadSession(expectedGeneration, current = () => true) {
     const response = await call('GET', '/me');
     if (!current() || (expectedGeneration !== undefined && expectedGeneration !== generation)) return { status: 0, stale: true, body: {} };
-    if (response.status !== 200) return response;
+    if (response.status !== 200) { sessionFailed = !session.account; return response; }
+    sessionFailed = false;
     if (session.account?.id !== response.body.account?.id) {
       sessionEpoch++;
       closeUsername(); closeXbox(); discardDraft(); reviewNotes.clear();
@@ -247,7 +256,8 @@
   /** Keep the shared site header and marketplace account/navigation consistent. */
   function chrome(route) {
     // Only the catalogue and the library open with the scene; every other screen leads with its own title.
-    document.documentElement.toggleAttribute('data-compact', !['catalogue', 'library'].includes(route.view));
+    if (['catalogue', 'library'].includes(route.view)) document.documentElement.removeAttribute('data-compact');
+    else document.documentElement.setAttribute('data-compact', route.view);
     const box = document.getElementById('account');
     const account = session.account;
     box.replaceChildren(account ? h('div', { class: 'account-details' },
@@ -257,10 +267,13 @@
       h('div', { class: 'account-actions' },
         button(account.xbox ? 'Xbox linked' : 'Link Xbox', openXbox, 'btn quiet', 'account:xbox'),
         button(previewMode ? 'Switch account' : 'Sign out', previewMode ? signIn : signOut, 'btn quiet', 'account')))
-      : button(previewMode ? 'Preview account' : 'Sign in with Google', signIn, 'btn quiet auth-provider', 'account'));
+      // A screen that failed as a whole has its own retry, which reads the account as well.
+      : sessionFailed && !app.querySelector('[role="alert"] button')
+        ? h('div', { class: 'account-details session-failed', role: 'alert' }, h('span', { class: 'who' }, 'Your account didn’t load.'), button('Try again', retry, 'btn quiet', 'account'))
+        : button(previewMode ? 'Preview account' : 'Sign in with Google', signIn, 'btn quiet auth-provider', 'account'));
     /** Mark the words a phone leaves out so that every tab stays on its screen. */
     const wide = words => h('span', { class: 'wide' }, words);
-    const links = [['catalogue', '#/', 'Explore'], ['library', '#/library', [wide('My '), 'library (' + session.library.length + ')']]];
+    const links = [['catalogue', '#/', 'Explore'], ['library', '#/library', [wide('My '), 'library ', h('span', { class: 'figure count' }, '(' + session.library.length + ')')]]];
     if (account) links.push(['mine', '#/mine', [wide('Your '), 'projects']]);
     if (M.atLeast(account, 'moderator')) links.push(['staff', '#/staff/queue', 'Review']);
     links.push(['submit', '#/submit', ['Publish', wide(' a mod')]]);
@@ -468,12 +481,13 @@
 
   /** Show actual permissions with their client-owned descriptions. */
   function permissions(mod, grants) {
-    return h('ul', { class: 'perm-list' }, (mod.capabilities || []).length ? mod.capabilities.map(name => {
+    const sensitive = (mod.capabilities || []).some(name => M.capability(name)?.sensitive);
+    return h('ul', { class: 'perm-list' }, sensitive ? h('li', { class: 'muted' }, 'Sensitive permissions can affect combat, movement or your controls.') : null, (mod.capabilities || []).length ? mod.capabilities.map(name => {
       const cap = M.capability(name);
-      return h('li', {}, h('span', { class: 'checkline' }, icon('shield'), cap ? cap.label : name),
+      return h('li', {}, h('span', { class: 'checkline' }, icon('shield'), cap ? cap.label : name, cap?.sensitive ? h('span', { class: 'tag sensitive' }, 'Sensitive') : null),
         cap ? h('span', { class: 'muted' }, cap.description) : null,
         name === 'commands' && grants?.commands ? h('p', { class: 'permission-value' }, grants.commands.join(', ')) : null);
-    }) : h('li', { class: 'muted' }, 'No optional permissions declared.'));
+    }) : h('li', { class: 'muted' }, 'This mod doesn’t ask for any permissions.'));
   }
 
   /** Show where a release stands in staff review; staff check each file by hand before it goes live. */
@@ -481,7 +495,9 @@
     const state = C.releaseState(version);
     return h('section', { class: 'review-status', 'aria-label': 'Review status' },
       h('div', { class: 'row between' }, h('h3', {}, 'Review'), h('span', { class: 'tag ' + state.tone }, state.label)),
-      h('p', { class: 'small muted' }, 'Staff review every release by hand before it goes live. Cinnabar asks before enabling permissions.'));
+      h('p', { class: 'small muted' }, (version.publication === 'automatic' && version.status === 'approved'
+        ? 'An automatic check published this release before staff started reviewing every release by hand.'
+        : 'Staff review every release by hand before it goes live.') + ' Cinnabar asks you before it turns on any permission.'));
   }
 
   /** Display only safe API-derived or locally re-encoded gallery images; private previews include credentials. */
@@ -489,14 +505,18 @@
     const gallery = h('div');
     const images = (Array.isArray(mod.gallery) ? mod.gallery : []).filter(item => C.imageUrl(item.url));
     if (!images.length) return h('p', { class: 'gallery-empty small muted' }, 'No screenshots uploaded.');
-    const error = h('p', { class: 'notice', hidden: true, role: 'status' }, 'This image is unavailable. Refresh your session or the release status to retry.');
+    let shown = 0;
+    const error = h('div', { class: 'notice', hidden: true, role: 'status' }, h('p', {}, 'This picture didn’t load. Check your connection and try again' + (images.length > 1 ? ', or choose another one.' : '.')),
+      button('Try again', () => show(shown), 'btn quiet', 'gallery:retry'));
     const picture = h('img', { class: 'gallery-picture', alt: images[0].alt || '', referrerpolicy: 'no-referrer',
       crossorigin: images[0].private ? 'use-credentials' : null,
       onerror: () => { picture.hidden = true; error.hidden = false; } });
     const caption = h('p', { class: 'gallery-caption' });
-    const show = image => { picture.hidden = false; error.hidden = true; picture.alt = image.alt || ''; picture.src = C.imageUrl(image.url); caption.textContent = image.caption || ''; };
-    show(images[0]);
-    gallery.append(picture, error, caption, h('div', { class: 'gallery-thumbs' }, images.map((image, i) => button(image.caption || 'Image ' + (i + 1), () => show(image), 'btn quiet', 'gallery:' + i))));
+    /** Show one picture and mark its key. */
+    const show = index => { const image = images[shown = index]; keys.forEach((key, at) => key.setAttribute('aria-pressed', String(at === index))); picture.hidden = false; error.hidden = true; picture.alt = image.alt || ''; picture.src = C.imageUrl(image.url); caption.textContent = image.caption || ''; };
+    const keys = images.length > 1 ? images.map((image, i) => button(image.caption || 'Picture ' + (i + 1), () => show(i), 'btn quiet', 'gallery:' + i)) : [];
+    show(0);
+    gallery.append(picture, error, caption, h('div', { class: 'gallery-thumbs', hidden: !keys.length }, keys));
     return gallery;
   }
 
@@ -607,7 +627,7 @@
           h('p', { class: 'mod-card-summary' }, mod.summary),
           h('span', { class: 'mod-category' }, C.category(mod)),
           h('span', { class: 'mod-access' }, accessOf(mod)),
-          h('span', { class: 'release-version' }, h('span', { class: 'visually-hidden' }, 'Version '), mod.version)),
+          h('span', { class: 'release-version' }, h('span', { class: 'visually-hidden' }, 'Version '), breakable(mod.version))),
         libraryOnly ? removalControl(session.library.find(item => item.slug === mod.slug), 'btn quiet library-remove') : null)));
       if (libraryOnly) {
         for (const selection of session.library.filter(item => item.pulled || !mods.some(mod => mod.slug === item.slug))) {
@@ -652,13 +672,15 @@
       h('details', { class: 'sidebox permission-disclosure' }, h('summary', {}, 'Permissions (' + (mod.capabilities || []).length + ')',
         h('span', { class: 'permission-names' }, (mod.capabilities || []).map(name => M.capability(name)?.label || name).join(', ') || 'None asked for')),
         h('p', { class: 'small muted' }, 'You choose what to allow in Cinnabar.'), permissions(mod, mod.grants)));
+    const report = button('Report a concern', () => reportForm(mod, content, report, () => { select('description'); report.focus(); }), 'btn quiet report-link', 'project:report');
     const actions = h('div', { class: 'project-actions' },
       M.atLeast(session.account, 'moderator') && mod.version_id ? h('a', { class: 'btn quiet', href: '#/staff/queue/' + mod.version_id }, 'Review this release') : null,
       M.can(session.account, 'hide', { listing: mod }).ok
         ? button('Remove from marketplace', () => removeListingForm(mod, content, () => select('description')), 'btn quiet', 'project:remove') : null,
-      button('Report a concern', () => reportForm(mod, content), 'btn quiet report-link', 'project:report'));
+      report);
     /** Keep the selected information tab local so it does not discard catalogue state. */
     function select(tab) {
+      report.hidden = false;
       buttons.forEach(([name, control]) => { control.classList.toggle('active', name === tab); control.setAttribute('aria-pressed', String(name === tab)); });
       if (tab === 'versions') {
         content.replaceChildren(h('h2', {}, 'Releases'), table(['Version', 'Status', 'Reviewed by', 'Release notes'], (mod.history || []).map(version => [version.version,
@@ -687,8 +709,9 @@
   }
 
   /** Report a selected release with a labelled inline form and server error recovery. */
-  function reportForm(mod, content) {
+  function reportForm(mod, content, opener, cancel) {
     if (!session.account) return signIn();
+    opener.hidden = true; // It would only open the form that is already here.
     const reason = h('select', { id: 'report-reason' }, M.REPORT_REASONS.map(value => h('option', { value }, REASONS[value] || value)));
     const details = h('textarea', { id: 'report-details', minlength: 10, maxlength: 1000, required: true });
     const error = h('p', { class: 'error', role: 'alert' });
@@ -698,7 +721,7 @@
       if (result.status !== 200) { error.textContent = result.body.error; return; }
       announce('Report received.'); render();
     } }, h('label', { class: 'field', for: 'report-reason' }, 'Reason', reason),
-    h('label', { class: 'field', for: 'report-details' }, 'What happened?', details), error, h('button', { class: 'btn primary', type: 'submit' }, 'Send report')));
+    h('label', { class: 'field', for: 'report-details' }, 'What happened?', details), error, h('div', { class: 'review-actions' }, h('button', { class: 'btn primary', type: 'submit' }, 'Send report'), button('Cancel', cancel, 'btn quiet', 'report:cancel'))));
     reason.focus();
   }
 
@@ -1094,7 +1117,7 @@
         const result = await call('POST', '/staff/mods/' + encodeURIComponent(report.slug) + '/hide', { hidden: true, reason: note.value });
         if (result.status !== 200) { error.textContent = result.body.error; return; } render(); announce(report.name + ' was removed from the marketplace.');
       }));
-      return h('article', { class: 'sidebox' }, h('h2', {}, report.name + ' ' + report.version),
+      return h('article', { class: 'sidebox' }, h('h2', { class: 'release-name' }, report.name + ' ' + report.version),
         h('p', { class: 'tags' }, h('span', { class: 'tag ' + (report.status === 'resolved' ? 'good' : 'warning') }, titled(report.status)),
           h('span', { class: 'small muted' }, (REASONS[report.reason] || report.reason) + ' · ' + report.reporter_name)), h('p', { class: 'gap' }, report.details),
         report.status === 'resolved' ? h('p', { class: 'small gap' }, report.resolved_by_name + ': ' + report.resolution) : h('label', { class: 'field gap' }, 'Resolution or removal reason', note), actions, error);
@@ -1122,8 +1145,8 @@
     const latest = new Map();
     for (const entry of entries) if ((entry.action === 'hid listing' || entry.action === 'restored listing') && !latest.has(entry.target)) latest.set(entry.target, entry);
     const restorable = M.can(session.account, 'restore').ok ? new Set([...latest.values()].filter(entry => entry.action === 'hid listing')) : new Set();
-    const columns = ['Who', 'Action', 'Target', 'Note'].concat(restorable.size ? ['Restore'] : []);
-    body.append(entries.length ? table(columns, entries.map(entry => [entry.actor_name, titled(entry.action), entry.target_name || entry.target, entry.note,
+    const columns = ['When', 'Who', 'Action', 'Target', 'Note'].concat(restorable.size ? ['Restore'] : []);
+    body.append(entries.length ? table(columns, entries.map(entry => [when(entry.at), entry.actor_name, titled(entry.action), entry.target_name || entry.target, entry.note,
       ...(restorable.size ? [restorable.has(entry) ? restoreControl(entry.target) : null] : [])]))
       : h('p', { class: 'empty' }, 'No audit entries.'));
   }
@@ -1229,6 +1252,6 @@
   loadSession().then(async result => {
     await render();
     // A screen that already explains the failure, with a retry, is not repeated in the message line.
-    if (result.status !== 200 && !app.querySelector('[role="alert"] button')) announce(result.body.error, true);
+    if (result.status !== 200 && !document.querySelector('#app [role="alert"] button, .session-failed')) announce(result.body.error, true);
   });
 })();

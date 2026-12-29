@@ -403,7 +403,7 @@ With ground, the five night blues and star, these make the full sixteen-colour s
 ### Named Rules
 **The Grid Multiple Rule.** Silkscreen is set only at 16, 24, 32, 48 or 64px, the multiples of its 8px grid. It is always uppercase, with letter-spacing 0 and font smoothing switched off. On phones the nav keeps 16px and swaps to short labels rather than shrinking.
 
-**The Figures Line Up Rule.** Every element asks for tabular figures, through one rule in `site-header.css`. Measured numbers are never set in Silkscreen, whose 4 reads as a 9.
+**The Figures Line Up Rule.** Every element asks for tabular figures, through one rule in `site-header.css`. Numbers and versions are never set in Silkscreen, whose 4 reads as a 9. Inside a line of pixel caps they take the `.figure` class.
 
 **The Prose Is Never Pixel Rule.** Sentences, descriptions, the warning, hints, captions that explain things, and all marketplace and book content are set in Archivo. Pixel caps carry names, numbers and short commands only.
 
@@ -438,7 +438,7 @@ Depth comes from the world, not from surfaces. The scene parallaxes in layers, b
 - **Bloom**: a second canvas copies the scene through a canvas filter of `contrast(2.4) brightness(.85)` and a 10 CSS px blur, applied at the scene's native resolution so the compositor only scales a small bitmap. It shows with `mix-blend-mode: screen; opacity: .6`.
 - **Pacing**: the scene ticks on a 12fps timer, not every display frame, and parallax redraws only when a scroll moves the layers.
 - **Still scenes**: the marketplace heading and the not-found page show the surface scene as one still frame (`data-still`), with no bloom, scanlines or glow, because neither has an Effects switch. A heading band (`data-band`) draws its art one step smaller and moves the moon off the title.
-- **Clear sky**: no star is drawn in the header row or beside an element marked `data-clear-sky`, so a star never reads as punctuation.
+- **Clear sky**: no star is drawn in the header row or beside an element marked `data-clear-sky`, so a star never reads as punctuation. The moon and the crystals stand in their usual spots unless a line of text, a key or a panel is there. Then they move to the nearest clear spot, or stay away when there is none.
 - **Scanlines**: a repeating gradient with one dark row (Scanline colour) every native pixel over the scene, plus faint scan gaps (`#0000002e`, every 4px) over the chart screen only.
 
 ### Named Rules
@@ -478,7 +478,7 @@ The keys are tactile and arcade-literal. They press down by 2px, step through st
 A Box-framed menu (340px) under the split key, with arrow-key and Escape support kept from the existing script. Each row is Silkscreen 16px caps with an Archivo 14px hint below. A pixel socket on the left shows a lit Red Line pixel for the chosen channel. Hovered and focused rows take Raise 2, and focus draws an inset 2px Red Line outline. Home and End jump to the first and last row. Choosing a row only selects the channel: the menu closes, focus returns to the mode key, and the download key stays the one control that downloads. The menu also closes when focus leaves the split key.
 
 ### Chips / Tags
-Tags have square corners, a 2px Line Control border and Archivo 600 13px Soft text. A state tag adds a 10px mark of its own shape: a tick for good, three dots for waiting and a cross for an error, which also takes a Red Line edge.
+Tags have square corners, a 2px Line Control border and Archivo 600 13px Soft text. A state tag adds a 10px mark of its own shape: a tick for good, three dots for waiting, an exclamation mark on Raise 2 with an Ink edge for changes requested, and a cross for an error. Errors and the Sensitive permission tag, marked with a warning triangle, take a Red Line edge.
 
 ### Cards / Containers
 - **Corner Style:** stepped, via the frames in Shapes. Radius is 0.
@@ -502,13 +502,13 @@ Tags have square corners, a 2px Line Control border and Archivo 600 13px Soft te
 - **Footer:** every page ends with the brand, the same seven links in pixel caps and the affiliation line, above a 2px Line rule.
 
 ### Score Line (signature)
-The cabinet's HUD runs along the top of the home hero above a 2px dashed white-12% rule. Labels are Silkscreen 16px Quiet and values are Archivo 800 24px Ink. Online carries an 8px Red Line square and a stepped trend arrow (Red Line up, Quiet down) that compares the current count with the 24-hour average. Values only mirror what the shared scripts wrote, and missing data shows `--` in Quiet. The Effects switch sits at the right end. The numbers are ambient: none of them is a live region, so a screen reader is not interrupted each time they refresh.
+The cabinet's HUD runs along the top of the home hero above a 2px dashed white-12% rule. Labels are Silkscreen 16px Quiet and values are Archivo 800 24px Ink. Online carries an 8px Red Line square and a stepped trend arrow (Red Line up, Quiet down) that compares the current count with the 24-hour average. Values only mirror what the shared scripts wrote, and missing data shows `--` in Quiet. The Effects switch sits at the right end. The total of downloads is under the start key and not repeated here. When the player history fails, its peak, average and trend go. The numbers are ambient: none of them is a live region, so a screen reader is not interrupted each time they refresh.
 
 ### Title Rule (signature)
 Section titles sit between two pixel lines: a 2px Line Strong line ending in an 8px Red Line block on each side. On phones the lines run full width above and below a wrapped title. Section titles on home and `/mod/` also carry the Phosphor Glow.
 
 ### High-Score Chart (signature)
-The player chart, redrawn by `arcade-chart.js` over `history.js`, keeps its data, ranges, keyboard support and readout. The plot is exposed as a slider over its samples (arrows step one sample, Page Up and Page Down a tenth of the range, Home and End the ends), with the inspected sample as its value text. Lines are snapped to a 4px grid as horizontal-then-vertical runs: a 2px Red Line stroke with square caps and a 2×2 checker dither under the line in red mixed 55% with Ground. Gridlines are dotted 2px Line Strong. The inspected sample is an 8px Ink square, and its readout appears in a Box Ink tooltip (Archivo 600 14px, tabular) that flips to the left near the right edge. The tooltip sets the time on one line and the counts in bold under it, and on a narrow chart it sits above or below the sample instead of beside it. A 24-hour axis names the weekday in its labels, since its two ends share a time of day.
+The player chart, redrawn by `arcade-chart.js` over `history.js`, keeps its data, ranges, keyboard support and readout. The plot is exposed as a slider over its samples (arrows step one sample, Page Up and Page Down a tenth of the range, Home and End the ends), with the inspected sample as its value text. Lines are snapped to a 4px grid as horizontal-then-vertical runs: a 2px Red Line stroke with square caps and a 2×2 checker dither under the line in red mixed 55% with Ground. Gridlines are dotted 2px Line Strong. The inspected sample is an 8px Ink square, and its readout appears in a Box Ink tooltip (Archivo 600 14px, tabular) that flips to the left near the right edge. The tooltip sets the time on one line and the counts in bold under it, and on a narrow chart it sits above or below the sample instead of beside it. Times are UTC on a 24-hour clock, as everywhere on the site. A 24-hour axis names the weekday in its labels, since its two ends share a time of day.
 
 ### Select Screen (signature, `/mod/`)
 The 39-module catalog is a character-select board. Groups have Silkscreen 24px headings with a dashed rule and a Quiet count. Each module is a slot in a Box frame, at least 52px tall, with Archivo 600 15px names. Slots are a list, not controls, so they do not react to the pointer; a hover state would promise an action that does not exist. On phones the slots go to two columns.
@@ -545,7 +545,7 @@ An Operate surface with no scene, effects or logotype. One Cabinet Frame holds t
 Any missing address outside the book gets the home page's world as one still frame, with a ruled pixel title, one sentence, an Ink Key back to Home and Pixel Box Keys to Official Mod and Docs. A missing chapter and a missing mod each say what is missing and link to where the rest are.
 
 ### Tables on Phones
-Up to 700px, each row of a marketplace or dashboard table becomes a block that names every value, and empty values are left out. The table keeps its roles for screen readers.
+Up to 700px, each row of a marketplace or dashboard table becomes a block that names every value, and empty values are left out. The book does the same up to 600px for tables of three or more columns. The table keeps its roles for screen readers.
 
 ### Effects Switch
 A 28×16 stepped track in Line Strong with an 8px Quiet knob reads EFFECTS ON or OFF in Silkscreen caps. When on, the track turns Red Press and the knob moves right in Ink. It sets `aria-pressed`.

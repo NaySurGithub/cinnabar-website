@@ -13,7 +13,7 @@
   <link rel="preload" href="/assets/fonts/silkscreen-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/marketplace.css">
   <style>@@SITE_HEADER_STYLES@@</style>
-  <script>/* Every screen but the catalogue and the library opens with the short heading, before anything is drawn. */ if (/^#\/?(mod|submit|mine|staff)\b/.test(location.hash)) document.documentElement.dataset.compact = "";</script>
+  <script>/* Every screen but the catalogue and the library opens with the short heading, before anything is drawn. */ { const screen = /^#\/?(mod|submit|mine|staff)\b/.exec(location.hash); if (screen) document.documentElement.dataset.compact = screen[1]; }</script>
 </head>
 <body>
   <a class="skip-to-content" href="#app">Skip to marketplace</a>

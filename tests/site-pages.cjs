@@ -39,7 +39,7 @@ function history(range) {
 }
 
 /** The site's API as one visitor sees it. `as` signs a fictional account in; `down` lists paths that answer `status`, or nothing at all. */
-async function createApi({as, down, status, benchmarks, library = []}) {
+async function createApi({as, down, status, benchmarks, library = [], change = {}}) {
   const saved = new Map(), storage = {getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value), removeItem: key => saved.delete(key)};
   let clock = NOW;
   const mock = createMockApi(storage, () => clock);
@@ -52,7 +52,8 @@ async function createApi({as, down, status, benchmarks, library = []}) {
   /** Gives fictional listings the licence, notes and pictures a real one would carry. */
   const listed = mod => !mod?.slug ? mod : {...mod, license: mod.license || (mod.slug === 'clear-skies' ? 'All rights reserved' : 'MIT'),
     ...(mod.slug === 'coords-hud' ? {description: DESCRIPTION, gallery: Object.keys(PICTURES).map((sha256, at) => ({sha256, alt: ['The card over a forest path', 'The card inside a cave'][at], caption: ['Forest', 'Cave'][at]}))} : {}),
-    ...(mod.history ? {history: mod.history.map(version => ({...version, notes: version.notes || 'First public release.'}))} : {})};
+    ...(mod.slug === 'coords-hud' ? change : {}),
+    ...(mod.history ? {history: mod.history.map(version => ({...version, notes: version.notes || 'First public release.', ...(mod.slug === 'coords-hud' ? change : {})}))} : {})};
   return async (method, {pathname, searchParams}, body) => {
     const route = pathname.replace(/^\/v1/, '');
     if (route === '/meta/crates') return {status: 200, body: {crates: []}};
@@ -70,6 +71,8 @@ async function createApi({as, down, status, benchmarks, library = []}) {
 }
 
 const click = (selector, text) => page => page.locator(selector, text ? {hasText: text} : {}).first().click();
+/** The longest version the API accepts: 32 characters. */
+const LONG = {version: '1.21.100-release-candidate.3.rc1'};
 const MARKET = '#app > :not([role="status"])';
 /**
  * Every state: where it lives, how the API answers, what to do once it is drawn and what to wait for. `main` marks the ones
@@ -83,6 +86,9 @@ const STATES = {
   'home-install': {url: '/', act: click('#download'), ready: 'dialog[open]', scope: 'dialog[open]'},
   'official-mod': {url: '/mod/', ready: '#download', main: true, first: '#download'},
   mods: {url: '/mods/', ready: '.mod-card', main: true, first: '.mod-card'},
+  'mods-long-version': {url: '/mods/', api: {change: LONG}, ready: '.mod-card'},
+  'mods-library-long-version': {url: '/mods/#/library', api: {as: 'MossyCobble', library: ['coords-hud', 'time-changer'], change: LONG}, ready: '.library-remove'},
+  'mods-session-failed': {url: '/mods/', api: {down: /^\/me$/}, ready: '.mod-card', first: '.mod-card'},
   'mods-no-match': {url: '/mods/', act: page => page.fill('#mod-search', 'zzzz'), ready: '.catalog-grid .empty'},
   'mods-offline': {url: '/mods/', api: {down: /./}, ready: '[role="alert"] button', first: '[role="alert"] button'},
   'mods-signed-in': {url: '/mods/', api: {as: 'MossyCobble'}, ready: '.mod-card', first: '.mod-card'},
@@ -92,6 +98,8 @@ const STATES = {
   'mod-detail-plain': {url: '/mods/#/mod/party-sync', ready: '.detail-layout', first: '.cta.full'},
   'mod-detail-versions': {url: '/mods/#/mod/coords-hud', act: click('.tabs button', 'Versions'), ready: '.detail-layout table'},
   'mod-detail-permissions': {url: '/mods/#/mod/party-sync', act: click('.tabs button', 'Permissions'), ready: '.detail-layout .facts'},
+  'mod-detail-long-version': {url: '/mods/#/mod/coords-hud', api: {change: LONG}, act: click('.tabs button', 'Versions'), ready: '.detail-layout table'},
+  'mod-detail-automatic': {url: '/mods/#/mod/coords-hud', api: {change: {publication: 'automatic'}}, act: click('.tabs button', 'Permissions'), ready: '.detail-layout .facts'},
   'mod-missing': {url: '/mods/#/mod/no-such-mod', ready: '#app section.empty', main: true, first: '#app section.empty :is(a, button)'},
   'mod-error': {url: '/mods/#/mod/coords-hud', api: {down: /^\/mods\//, status: 503}, ready: '[role="alert"] button', first: '[role="alert"] button'},
   'mod-report': {url: '/mods/#/mod/coords-hud', api: {as: 'MossyCobble'}, act: click('.report-link'), ready: '#report-details'},
@@ -100,6 +108,7 @@ const STATES = {
   'mods-editor-errors': {url: '/mods/#/submit', api: {as: 'BlockSmith42'}, act: click('.editor [type="submit"]'), ready: '.field-error'},
   'mods-projects': {url: '/mods/#/mine', api: {as: 'BlockSmith42'}, ready: '.release-detail'},
   'mods-review': {url: '/mods/#/staff/queue', api: {as: 'PixelWarden'}, ready: '.verdict'},
+  'mods-review-long-version': {url: '/mods/#/staff/queue', api: {as: 'PixelWarden', change: LONG}, ready: '.verdict'},
   'mods-reports': {url: '/mods/#/staff/reports', api: {as: 'PixelWarden'}, ready: 'article.sidebox'},
   'mods-people': {url: '/mods/#/staff/people', api: {as: 'RedstoneRook'}, ready: '#staff-reason'},
   'mods-audit': {url: '/mods/#/staff/audit', api: {as: 'RedstoneRook'}, ready: '#app table'},
@@ -114,6 +123,7 @@ const STATES = {
   'docs-guide': {url: '/docs/modding/guides/getting-started.html', ready: '.content main h1', main: true, first: '.content main h1 + p'},
   'docs-reference': {url: '/docs/modding/reference/hud.html', ready: '.content main h1', main: true, first: '.content main h1 + p'},
   'docs-tables': {url: '/docs/modding/guides/grants.html', ready: '.content main table'},
+  'docs-staff': {url: '/docs/modding/guides/getting-started.html', stored: {'cinnabar.dashboard': '1'}, ready: '.content main h1'},
   'docs-search': {url: '/docs/modding/', act: async page => { await click('#mdbook-search-toggle')(page); await page.locator('#mdbook-searchbar').pressSequentially('hud'); }, ready: '#mdbook-searchresults li'},
   'docs-drawer': {url: '/docs/modding/guides/getting-started.html', act: async page => { if (!await page.locator('#mdbook-sidebar-toggle-anchor').isChecked()) await click('#mdbook-sidebar-toggle')(page); }, ready: '#mdbook-sidebar', scope: '#mdbook-sidebar'},
   'docs-missing': {url: '/docs/modding/404.html', ready: '.content main h1'},
@@ -150,6 +160,7 @@ async function open({browser, origin}, name, {viewport = DESKTOP, touch = false,
   // The browser logs a line of its own for each answer a failing state withholds.
   page.on('console', message => { if (message.type() === 'error' && !(state.api?.down || name === 'mod-missing') ) errors.push('console: ' + message.text()); });
   await page.addInitScript(() => { window.shift = 0; window.shifted = []; new PerformanceObserver(list => { for (const entry of list.getEntries()) if (!entry.hadRecentInput) { window.shift += entry.value; window.shifted.push(...entry.sources.map(source => (source.node?.id || source.node?.className || source.node?.nodeName) + '')); } }).observe({type: 'layout-shift', buffered: true}); });
+  if (state.stored) await page.addInitScript(stored => { for (const [key, value] of Object.entries(stored)) localStorage.setItem(key, value); }, state.stored);
   // A download would leave the page, so the browser never follows one.
   await page.route(url => url.origin !== origin, async route => {
     const request = route.request(), url = new URL(request.url());
@@ -235,6 +246,8 @@ async function problems(page, {scope, target = 48, accessibility = true} = {}) {
     scrollTo(0, 0);
     for (const node of root.querySelectorAll('*')) if (node.scrollLeft) node.scrollLeft = 0;
 
+    const pixelDigits = new Set();
+    for (const {node} of lines) if (/\d/.test([...node.childNodes].filter(at => at.nodeType === 3).map(at => at.data).join('')) && /^"?Silkscreen"?,/.test(style(node).fontFamily)) pixelDigits.add(name(node));
     const digits = new Set(), scrollers = [], orphans = [], broken = [];
     for (const {node} of lines) if (/\d/.test(node.textContent) && !style(node).fontVariantNumeric.includes('tabular-nums') && !/mono/i.test(style(node).fontFamily)) digits.add(name(node));
     for (const node of root.querySelectorAll('*')) if (!unseen(node) && scrolls(node) && node.scrollWidth > node.clientWidth + 1 && style(node).scrollbarWidth === 'none') scrollers.push(`${name(node)} hides ${node.scrollWidth - node.clientWidth}px`);
@@ -246,7 +259,7 @@ async function problems(page, {scope, target = 48, accessibility = true} = {}) {
       if (widths.length > 1 && widths.at(-1) < Math.max(...widths) * .14) orphans.push(name(node));
     }
     for (const image of document.images) if (image.complete && !image.naturalWidth && image.getAttribute('src')) broken.push(image.getAttribute('src').slice(0, 80));
-    const found = {small, blocked, clipped: [...new Set(clipped)], outside: [...outside], overlap: [...overlap], digits: [...digits], scrollers, orphans, broken,
+    const found = {small, blocked, clipped: [...new Set(clipped)], outside: [...outside], overlap: [...overlap], digits: [...digits], pixelDigits: location.pathname.startsWith('/benchmarks') ? [] : [...pixelDigits], scrollers, orphans, broken,
       overflow: document.documentElement.scrollWidth > width ? [`${document.documentElement.scrollWidth - width}px`] : []};
     if (accessibility) found.axe = (await axe.run(scope ? root : document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']})).violations.map(entry => `${entry.id}: ${entry.nodes.map(node => node.target).slice(0, 3).join(' | ')}`);
     return Object.fromEntries(Object.entries(found).filter(([, list]) => list.length));

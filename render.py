@@ -41,6 +41,43 @@ WARNING = ("Cinnabar is a non-vanilla client and still in development. Its movem
            "Play on servers at your own risk.")
 # The made-up run /benchmarks/ shows until the API has a real one: `client-benchmarks demo`, then `reduce`.
 BENCHMARK_SAMPLE = HERE / "assets" / "benchmarks" / "windows-rx570.synthetic.json"
+# What each permission lets a mod do, for players. The client's own descriptions are written for its developers, so these say the same
+# from docs/modding/src/guides/grants.md in plain words. A permission without a line here keeps the client's description.
+PERMISSIONS = {
+    "terrain": "Reads the blocks around you. It can’t change them.",
+    "player_state": "Reads details of your game, such as your inventory, hunger, effects, chat and ping. It can’t change them.",
+    "clock": "Reads the time and time zone set on your device.",
+    "environment": "Changes the time of day and weather you see, and the look of the game’s menus. Nobody else sees the difference.",
+    "players": "Reads where other players near you are and which way they face, and where your camera is.",
+    "camera": "Turns, tilts and moves your view, and can react when you are teleported.",
+    "item_use": "Uses the item in your hand without the game’s usual wait between uses.",
+    "controls": "Sees the keys and buttons you press in the game, and can take some over. It can also add touch buttons and text boxes.",
+    "hud": "Puts its own cards, labels and crosshair on your screen, and can restyle name tags, tooltips and the flash when you are hurt.",
+    "interaction": "Changes how far you can hit, up to a limit Cinnabar sets, and can press or hold attack for you.",
+    "movement": "Reads how you are moving, and can move and jump for you.",
+    "settings": "Saves its settings in one small file on your device.",
+    "render": "Adds visual effects and shapes to the world you see.",
+    "world_draw": "Draws shapes in the world. Only you see them.",
+    "entity_observe": "Reads where nearby players and creatures are, so it can draw around them.",
+    "entity_highlight": "Draws things attached to players and creatures, such as highlights.",
+    "render_through_walls": "Shows its drawings through walls, and reads details of the world that mods normally can’t.",
+    "render_material": "Draws with its own patterns, and can draw groups of blocks.",
+    "render_post": "Changes how the finished picture looks, such as its colors.",
+    "render_depth": "Lets its visual effects tell how far away things are.",
+    "entities": "Reads where nearby animals, monsters and other creatures are. Players are not included.",
+    "commands": "Asks the game to run the commands listed with it, and no others.",
+    "packet_delay": "Holds back what your game sends to the server and what the server sends back, by up to one second.",
+    "screen": "Adds its own panel beside chests and your inventory.",
+    "items": "Reads the list of items that exist in the world or server you are on.",
+    "recipes": "Reads the list of recipes in the world or server you are on.",
+    "keys": "Reacts when you press the shortcut keys it lists.",
+    "inventory": "Moves items for you: it can swap your offhand, take items in Creative and fill in crafting recipes.",
+    "block_highlights": "Marks blocks in the world. Only you see the marks.",
+    "fullbright": "Makes dark places look bright on your screen. The world’s light does not change.",
+    "audio": "Sees which sounds are about to play, and can silence them.",
+    "packets": "Sees and can change everything your game and the server send each other, and can add resource packs. Allow it only for a mod you fully trust.",
+    "wasi": "Lets the mod tell the time, pick random numbers and keep a log. It can’t open your files or go online.",
+}
 # What the book shows for a chapter that does not exist, unless the client writes its own.
 MISSING_CHAPTER = """# Chapter not found
 
@@ -120,6 +157,22 @@ def drop_empty_columns(table):
     return html
 
 
+def stack_table(table):
+    """Name every cell of a table with three or more columns after its heading, so a phone can show each row as a labelled block."""
+    names = [re.sub(r"<[^>]+>", "", name).strip() for name in re.findall(r"<th\b[^>]*>(.*?)</th>", table, re.S)]
+    if len(names) < 3:
+        return table
+
+    def named(row):
+        """Label one row's cells in order. The roles are written out because a browser drops them from a table shown as blocks."""
+        labels = iter(names)
+        return re.sub(r"<td\b", lambda _: f'<td role="cell" data-label="{next(labels, "")}"', row[0]).replace("<tr>", '<tr role="row">')
+    head, body = table.split("</thead>", 1)
+    head = head.replace("<table>", '<table class="stack" role="table">').replace("<thead>", '<thead role="rowgroup">').replace("<tr>", '<tr role="row">')
+    head = re.sub(r"<th\b", '<th role="columnheader"', head)
+    return head + "</thead>" + re.sub(r"<tr>.*?</tr>", named, body, flags=re.S).replace("<tbody>", '<tbody role="rowgroup">')
+
+
 def frame_chapters(book, footer):
     """Give every chapter one h1, a skip link as its first Tab stop and the site's affiliation line and footer after its navigation."""
     skip = '<a class="skip-to-content" href="#mdbook-content">Skip to chapter</a>'
@@ -134,7 +187,7 @@ def frame_chapters(book, footer):
         html = re.sub(r'(<label id="mdbook-sidebar-toggle"[^>]*?) aria-label="[^"]*" aria-controls="[^"]*"', r"\1", html)
         html = html.replace('id="mdbook-sidebar-toggle-anchor" class="hidden"',
                             'id="mdbook-sidebar-toggle-anchor" class="hidden" aria-label="Chapters" aria-controls="mdbook-sidebar"')
-        html = re.sub(r"<table>.*?</table>", drop_empty_columns, html, flags=re.S)
+        html = re.sub(r"<table>.*?</table>", lambda table: stack_table(drop_empty_columns(table)), html, flags=re.S)
         html = re.sub(r"(<body[^>]*>)", lambda match: match[1] + skip, html, count=1)
         start = html.find('<nav class="nav-wrapper"')
         end = html.find("</nav>", start) + len("</nav>") if start >= 0 else -1
@@ -189,7 +242,7 @@ def capability_descriptors(text):
         if kind not in {"bool", "Vec<String>"}:
             raise ValueError("unsupported grant type: " + kind)
         docs = " ".join(re.findall(r'///\s*(.*)', match.group(0)))
-        result.append({"name": name, "label": json.loads(label), "description": docs,
+        result.append({"name": name, "label": json.loads(label), "description": PERMISSIONS.get(name, docs),
                        "sensitive": sensitive == "true", "packet_only": packet_only == "true",
                        "type": "commands" if kind == "Vec<String>" else "boolean"})
     if not result or len(result) != len(re.findall(r'pub \w+:', body)):

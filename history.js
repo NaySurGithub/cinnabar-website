@@ -46,7 +46,7 @@
   const retry = document.getElementById("history-retry");
   const buttons = Array.from(document.querySelectorAll("[data-history-range]"));
   const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
-  const timestamp = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  const timestamp = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
   let range = "24h", data, coordinates, cursor, marker, selected = -1;
   let timer, controller, sequence = 0;
 
@@ -62,12 +62,12 @@
   /** Describes the current resolution and avoids implying continuous measurement. */
   function caption() {
     return (data.interval_ms / 60000) + "-minute " + (data.interval_ms === 60000 ? "samples" : "averages")
-      + " · Local time · Gaps mean no data";
+      + " · Times in UTC · Gaps mean no data";
   }
 
   /** Words one observed bucket: when it was, how many players, and its peak when the bucket is an average. */
   function describe(point) {
-    return timestamp.format(point.at) + " · " + number.format(point.online) + " players"
+    return timestamp.format(point.at) + " UTC · " + number.format(point.online) + " players"
       + (data.interval_ms > 60000 ? " average · Peak " + number.format(point.peak) : "");
   }
 
@@ -114,11 +114,9 @@
     });
     // A day's axis starts and ends at the same time of day, so its labels also name the weekday.
     const day = range === "24h", span = g.right - g.left;
-    const format = new Intl.DateTimeFormat(undefined, day ? { weekday: "short", hour: "2-digit", minute: "2-digit" } : { month: "short", day: "numeric" });
-    // On a narrow day chart the start label keeps only its weekday, so both ends fit and still differ.
-    const start = day && span < 440 ? new Intl.DateTimeFormat(undefined, { weekday: "short" }) : format;
+    const format = new Intl.DateTimeFormat("en-GB", Object.assign({ timeZone: "UTC" }, day ? { weekday: "short", hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short" }));
     const labels = [data.from, (data.from + data.to) / 2, data.to].map(function (at, index) {
-      return svg("text", { x: g.x(at), y: height - 8, "text-anchor": ["start", "middle", "end"][index] }, (index ? format : start).format(at));
+      return svg("text", { x: g.x(at), y: height - 8, "text-anchor": ["start", "middle", "end"][index] }, format.format(at).replace(",", ""));
     });
     // If the two ends would still touch, the start label goes and the end keeps its full time.
     if (typeof labels[0].getComputedTextLength === "function"
@@ -139,6 +137,8 @@
   /** Clears old readings when a range is empty, loading, or unavailable, and offers a retry only after a failure. */
   function showMessage(text, failed) {
     if (retry) retry.hidden = !failed;
+    // Whoever repeats these figures elsewhere has to know that they are gone and not only being refreshed.
+    if (summary.dataset) summary.dataset.failed = failed ? "true" : "";
     data = undefined; coordinates = undefined; selected = -1;
     plot.toggleAttribute("hidden", true); plot.replaceChildren();
     message.hidden = false; message.textContent = text;
@@ -166,6 +166,7 @@
         return;
       }
       data = result;
+      if (summary.dataset) summary.dataset.failed = "";
       selected = -1;
       message.hidden = true; plot.toggleAttribute("hidden", false);
       let sum = 0, samples = 0, peak = 0;

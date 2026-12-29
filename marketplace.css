@@ -25,11 +25,14 @@ h2 { font: 700 22px/1.2 var(--sans); letter-spacing: -.015em; text-wrap: balance
 h3 { font: 700 18px/1.25 var(--sans); letter-spacing: -.01em; }
 h4 { font: 700 16px/1.3 var(--sans); }
 p { text-wrap: pretty; }
-.market-heading h1, .tabs :is(a, button), .filter-title, .catalog-count h2, .editor h2, .review-top h2, .sidebox h2, .dashboard-guide h2, .verdict h3, th, dialog h2, .steps .num {
+.market-heading h1, .tabs :is(a, button), .filter-title, .catalog-count h2, .editor h2, .sidebox h2:not(.release-name), .dashboard-guide h2, .verdict h3, th, dialog h2 {
   font-family: var(--pixel); font-weight: 400; line-height: 1; letter-spacing: 0; text-transform: uppercase; -webkit-font-smoothing: none; }
 .market-heading h1 { font-size: 48px; font-weight: 700; }
-.editor h2, .review-top h2, .catalog-count h2, dialog h2 { font-size: 24px; line-height: 1.1; }
-.sidebox h2, .dashboard-guide h2, .verdict h3 { font-size: 16px; line-height: 1.2; }
+.editor h2, .catalog-count h2, dialog h2 { font-size: 24px; line-height: 1.1; }
+/* A release is its creator's words and a version, so it is never in pixel caps. */
+.review-top h2 { font: 800 26px/1.15 var(--sans); font-stretch: 108%; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.release-name { font: 700 18px/1.25 var(--sans); overflow-wrap: anywhere; }
+.sidebox h2:not(.release-name), .dashboard-guide h2, .verdict h3 { font-size: 16px; line-height: 1.2; }
 .muted { color: var(--quiet); }
 .small { font-size: 14px; line-height: 1.5; }
 .good { color: var(--ink); }
@@ -74,10 +77,15 @@ select { appearance: none; padding: 0 var(--space-40) 0 var(--space-12); backgro
 
 /* A tag is a name in an outline. A state adds a mark of its own shape, so no state depends on colour. */
 .tag, .mod-category { display: inline-flex; align-items: center; gap: var(--space-8); min-height: 28px; padding: 0 var(--space-8); border: 2px solid var(--line-control); color: var(--soft); font: 600 13px/1 var(--sans); white-space: nowrap; }
-.tag:is(.good, .warning, .error) { color: var(--ink); }
-.tag:is(.good, .warning, .error)::before { content: ""; flex: none; width: 10px; height: 10px; background: currentColor; }
+.tag:is(.good, .warning, .changes, .error, .sensitive) { color: var(--ink); }
+.tag:is(.good, .warning, .changes, .error, .sensitive)::before { content: ""; flex: none; width: 10px; height: 10px; background: currentColor; }
 .tag.good::before { clip-path: polygon(80% 0, 100% 0, 100% 40%, 80% 40%, 80% 60%, 60% 60%, 60% 80%, 40% 80%, 40% 100%, 20% 100%, 20% 80%, 0 80%, 0 40%, 20% 40%, 20% 60%, 40% 60%, 40% 40%, 60% 40%, 60% 20%, 80% 20%); }
 .tag.warning::before { background: linear-gradient(currentColor 0 0) 0 / 2px 2px no-repeat, linear-gradient(currentColor 0 0) 50% / 2px 2px no-repeat, linear-gradient(currentColor 0 0) 100% / 2px 2px no-repeat; }
+/* Changes requested is the creator's turn, so it is brighter than a release that waits and marked with an exclamation. */
+.tag.changes { border-color: var(--ink); background: var(--raise-2); }
+.tag.changes::before { clip-path: polygon(40% 0, 60% 0, 60% 60%, 40% 60%, 40% 80%, 60% 80%, 60% 100%, 40% 100%, 40% 60%); }
+.tag.sensitive { border-color: var(--red-line); }
+.tag.sensitive::before { width: 12px; background: var(--red-line); clip-path: polygon(evenodd, 41.7% 0, 58.3% 0, 58.3% 20%, 66.7% 20%, 66.7% 40%, 83.3% 40%, 83.3% 60%, 91.7% 60%, 91.7% 80%, 100% 80%, 100% 100%, 0 100%, 0 80%, 8.3% 80%, 8.3% 60%, 16.7% 60%, 16.7% 40%, 33.3% 40%, 33.3% 20%, 41.7% 20%); }
 .tag.error { border-color: var(--red-line); }
 .tag.error::before { background: var(--red-line); clip-path: polygon(0 0, 30% 0, 30% 20%, 50% 20%, 50% 40%, 50% 20%, 70% 20%, 70% 0, 100% 0, 100% 30%, 80% 30%, 80% 50%, 60% 50%, 80% 50%, 80% 70%, 100% 70%, 100% 100%, 70% 100%, 70% 80%, 50% 80%, 50% 60%, 50% 80%, 30% 80%, 30% 100%, 0 100%, 0 70%, 20% 70%, 20% 50%, 40% 50%, 20% 50%, 20% 30%, 0 30%); }
 
@@ -86,6 +94,7 @@ select { appearance: none; padding: 0 var(--space-40) 0 var(--space-12); backgro
 .sidebox { padding: var(--space-16); border: 10px solid; border-image: var(--frame) 10 fill / 10px stretch; }
 .sidebox p { color: var(--soft); }
 .notice { position: relative; padding: var(--space-12) var(--space-16) var(--space-12) var(--space-40); color: var(--soft); font-size: 15px; }
+.notice .btn { margin-top: var(--space-8); }
 .notice::before { content: ""; position: absolute; left: var(--space-16); top: 20px; width: 8px; height: 8px; background: var(--red-line); }
 .empty { grid-column: 1 / -1; display: grid; justify-items: center; gap: var(--space-12); padding: var(--space-48) var(--space-16); color: var(--soft); text-align: center; }
 .empty h2 { font: 800 26px/1.15 var(--sans); font-stretch: 108%; letter-spacing: -.02em; color: var(--ink); }
@@ -120,6 +129,7 @@ main:has(.editor) ~ .feedback { position: static; }
 .market-scene ~ .account .account-details { padding: 0 0 0 var(--space-12); border: 4px solid; border-image: var(--box-quiet) 4 fill / 4px stretch; }
 .account .who { min-width: 0; font: 600 15px/1.3 var(--sans); text-align: right; overflow-wrap: anywhere; }
 .account small { display: block; color: var(--quiet); font: 400 13px/1.35 var(--sans); }
+.session-failed .who::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: var(--space-8); background: var(--red-line); vertical-align: 1px; }
 .account-actions { display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .preview-note { display: flex; align-items: center; justify-content: space-between; gap: var(--space-16); margin-top: var(--space-8); padding: 0 var(--space-4) 0 var(--space-12); color: var(--soft); font-size: 14px; }
 .preview-note p { padding-block: var(--space-8); }
@@ -133,6 +143,8 @@ main:has(.editor) ~ .feedback { position: static; }
 .tabs :is(.active, [aria-current=page]):not(.cta) { color: var(--ink); }
 .tabs :is(.active, [aria-current=page])::after { content: ""; position: absolute; inset: auto var(--pad) -2px; height: 4px; background: var(--red-line); }
 .tabs .publish-link:not(.cta) { margin-left: auto; color: var(--ink); }
+/* Room for two digits, so the tabs after the library stay put when its count changes. */
+.tabs .count { min-width: 3.4ch; font-size: 15px; }
 
 /* Every screen but the catalogue and the library puts the account on the tabs' own line and starts with its title. */
 :root[data-compact] .market-heading > :not(.account) { display: none; }
@@ -144,6 +156,18 @@ main:has(.editor) ~ .feedback { position: static; }
   :root[data-compact] .market-heading { grid-area: 1 / 2; display: flex; align-items: center; min-height: 62px; margin: var(--space-8) 0 var(--space-24); padding: 0 0 var(--space-4) var(--space-12); border-bottom: 2px solid var(--line); }
   :root[data-compact] #navigation { grid-area: 1 / 1; align-items: end; margin-right: 0; background-position: var(--pad) 100%; background-size: 100% 2px; }
   :root[data-compact] .feedback { justify-self: center; }
+}
+
+@media (max-width: 1199px) {
+  /* On a mod's page the account shares the line that leads back to the catalogue, which it leaves half empty. */
+  :root[data-compact=mod] .shell { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; }
+  :root[data-compact=mod] .shell > * { grid-column: 1; }
+  :root[data-compact=mod] #navigation { grid-row: 1; margin-top: var(--space-8); }
+  :root[data-compact=mod] .preview-note { grid-row: 2; }
+  :root[data-compact=mod] :is(.market-heading, main) { grid-row: 3; }
+  :root[data-compact=mod] .market-heading { z-index: 1; align-self: start; justify-self: end; padding: 0; }
+  :root[data-compact=mod] .feedback { grid-row: 4; justify-self: center; }
+  :root[data-compact=mod] main > .empty { padding-top: 80px; }
 }
 
 /* ---------- Catalogue ---------- */
@@ -173,7 +197,7 @@ main:has(.editor) ~ .feedback { position: static; }
 .mod-card > p { margin-top: var(--space-4); color: var(--soft); font-size: 15px; }
 .mod-card > .btn { margin-top: var(--space-8); }
 /* Fixed end columns, so the summaries, tags and versions line up from row to row. */
-.mod-result { display: grid; grid-template-columns: 48px minmax(160px, .8fr) minmax(0, 1.5fr) 92px 104px 56px; align-items: center; gap: var(--space-4) 20px; }
+.mod-result { display: grid; grid-template-columns: 48px minmax(160px, .8fr) minmax(0, 1.5fr) 92px 104px 96px; align-items: center; gap: var(--space-4) 20px; }
 .mod-card-title { min-width: 0; }
 .mod-card-title h3 a { text-decoration: none; }
 /* The title's link covers its card. */
@@ -182,8 +206,10 @@ main:has(.editor) ~ .feedback { position: static; }
 .mod-card:has(h3 a:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .mod-card :is(.btn, button) { position: relative; z-index: 1; }
 .mod-card-summary { color: var(--soft); font-size: 15px; line-height: 1.45; }
-.mod-access, .release-version { color: var(--quiet); font-size: 14px; line-height: 1.4; white-space: nowrap; }
-.release-version { text-align: right; }
+.mod-access, .release-version { color: var(--quiet); font-size: 14px; line-height: 1.4; }
+.mod-access { white-space: nowrap; }
+/* A version can be 32 characters long. It breaks at its dashes first, and never leaves its column. */
+.release-version { min-width: 0; max-width: 96px; text-align: right; overflow-wrap: anywhere; }
 .mod-category { justify-self: start; }
 .mod-card:hover { background: var(--raise); box-shadow: inset 0 0 0 2px var(--ink); }
 .mod-card:hover .mod-icon { border-color: var(--red-line); }
@@ -210,6 +236,8 @@ main:has(.editor) ~ .feedback { position: static; }
 .project-sidebar { grid-area: aside; align-content: start; }
 .project-actions { grid-area: actions; display: flex; flex-wrap: wrap; align-self: start; gap: var(--space-8); margin-top: var(--space-24); padding-top: var(--space-8); border-top: 2px solid var(--line); }
 .project-actions .report-link { margin-left: calc(-1 * var(--space-16)); }
+/* While the only action is away, its rule goes too. */
+.project-actions:not(:has(> :not([hidden]))) { display: none; }
 .permission-disclosure { padding-block: var(--space-4); }
 .install-caption { margin-top: var(--space-12); font-size: 15px; text-align: center; }
 .fact-list { margin-top: var(--space-12); }
@@ -242,6 +270,10 @@ main:has(.editor) ~ .feedback { position: static; }
 .gallery-empty { margin-block: var(--space-16); }
 .gallery-picture { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain; border: 10px solid; border-image: var(--frame) 10 fill / 10px stretch; }
 .gallery-caption { margin-top: var(--space-8); color: var(--soft); font-size: 15px; }
+/* The chosen picture's key takes the select frame and the menu cursor. Every key keeps room for it. */
+.gallery-thumbs button:not(.cta) { padding-left: var(--space-24); }
+.gallery-thumbs [aria-pressed=true]:not(.cta), .gallery-thumbs [aria-pressed=true]:not(.cta):hover { border-image-source: var(--box-select); }
+.gallery-thumbs [aria-pressed=true]::before { content: ""; position: absolute; left: var(--space-8); top: 50%; width: 6px; height: 10px; margin-top: -5px; background: var(--red-line); clip-path: var(--cursor); }
 .gallery-thumbs { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: var(--space-8) 0 var(--space-24); }
 .release-detail { padding-top: var(--space-24); border-top: 2px solid var(--line); }
 .facts { display: grid; margin: var(--space-16) 0; }
@@ -257,7 +289,7 @@ main:has(.editor) ~ .feedback { position: static; }
 .steps button:not(.cta) { justify-content: flex-start; width: 100%; border-width: 0; border-image: none; color: var(--soft); text-align: left; }
 .steps button:not(.cta):hover { background: var(--hover-wash); color: var(--ink); }
 .steps button.active:not(.cta) { background: var(--raise-2); color: var(--ink); }
-.steps .num { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border: 2px solid var(--line-strong); color: var(--quiet); font-size: 16px; }
+.steps .num { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border: 2px solid var(--line-strong); color: var(--quiet); font: 700 15px/1 var(--sans); }
 .steps button.active .num { border-color: var(--ink); color: var(--ink); }
 .editor { min-width: 0; }
 .editor h2 { margin-bottom: var(--space-24); }
@@ -287,7 +319,7 @@ main:has(.editor) ~ .feedback { position: static; }
 .status-rows div { display: flex; justify-content: space-between; gap: var(--space-16); padding: var(--space-12) 0; border-bottom: 2px solid var(--line); font-size: 15px; }
 .review-status { margin-block: var(--space-24); }
 .review-status .small { margin-top: var(--space-8); }
-.code-block { padding: var(--space-12) var(--space-16); color: #e6e1da; font: 400 13.5px/1.65 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.code-block { padding: var(--space-12) var(--space-16); color: var(--code-ink); font: 400 13.5px/1.65 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* ---------- Staff review ---------- */
 .refresh-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-8) var(--space-16); margin-bottom: var(--space-16); }
@@ -358,7 +390,7 @@ main > .dashboard-login { margin-top: var(--space-16); }
 .dashboard-guide dd { color: var(--soft); }
 
 /* ---------- Dialogs ---------- */
-dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100svh - 32px); padding: var(--space-24); overflow: auto; border: 4px solid; border-image: var(--box) 4 fill / 4px stretch; background: none; color: var(--ink); filter: drop-shadow(0 24px 32px #000c); }
+dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100svh - 32px); padding: var(--space-24); overflow: auto; border: 4px solid; border-image: var(--box) 4 fill / 4px stretch; background: none; color: var(--ink); filter: drop-shadow(0 24px 32px var(--float-shade)); }
 dialog[open] { animation: rise .24s steps(4, end); }
 dialog::backdrop { background: var(--backdrop); }
 dialog p { margin-top: var(--space-16); color: var(--soft); }
@@ -419,7 +451,9 @@ dialog .field { margin-bottom: var(--space-8); }
   .steps { grid-template-columns: auto auto auto; justify-content: start; }
   .steps button:not(.cta) { padding-inline: var(--space-4) var(--space-12); font-size: 14px; }
   .steps .row { gap: 6px; }
-  .queue { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* In two columns each entry draws half of the line it shares with its neighbours, and the frame hides the outer halves. */
+  .queue { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: clip; }
+  .queue a, .queue a:last-child { border-bottom: 0; box-shadow: 0 0 0 1px var(--line); }
   .dashboard-entry { grid-template-columns: minmax(0, 1fr); }
   .dashboard-guide { padding-top: 0; }
 }
@@ -444,7 +478,9 @@ dialog .field { margin-bottom: var(--space-8); }
   .wide { display: none; }
   /* With an account the tabs take two lines, and the last one starts its line like the rest. */
   .tabs .publish-link:not(.cta):nth-child(n + 4) { margin-left: 0; }
-  .tabs { margin-block: 0 var(--space-16); }
+  .tabs { row-gap: var(--space-4); margin-block: 0 var(--space-16); }
+  /* Where tabs wrap, a mark on the first line's lower edge would point at the second, so it stands right under its own word. */
+  .tabs :is(.active, [aria-current=page])::after { bottom: 8px; height: 4px; }
   .market-heading { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 var(--space-12); padding: var(--space-16) 0; }
   .market-heading > div:not(.scene, .account) { display: contents; }
   .market-heading h1 { font-size: 32px; }
@@ -457,8 +493,11 @@ dialog .field { margin-bottom: var(--space-8); }
   .account .who { text-align: left; }
   .account small { display: none; }
   .dashboard-heading .account small { display: block; }
-  :root[data-compact] .market-heading { padding: var(--space-8) 0 0; }
+  :root[data-compact]:not([data-compact=mod]) .market-heading { padding: var(--space-8) 0 0; }
+  :root[data-compact=mod] .project-heading { padding-top: var(--space-8); }
   :root[data-compact] .market-heading .account { grid-column: 1 / -1; margin-top: 0; }
+  /* A signed-in account is as wide as a phone, so there it keeps a line of its own. */
+  :root[data-compact=mod] .market-heading:has(.account-details) { grid-row: 2; justify-self: stretch; padding-bottom: var(--space-8); }
   .empty { padding-block: var(--space-32); }
   .project-heading { gap: var(--space-16); padding: var(--space-4) 0 var(--space-16); }
   .project-heading .mod-icon { width: 60px; height: 60px; }
@@ -474,9 +513,16 @@ dialog .field { margin-bottom: var(--space-8); }
   .dashboard-guide dl > div { grid-template-columns: minmax(0, 1fr); }
   dialog { padding: var(--space-16); }
 }
+@media (max-width: 344px) {
+  /* The title and the sign-in key no longer fit on one line with room for the sky between them. */
+  .market-heading .account:has(.auth-provider) { grid-area: 3 / 1 / auto / -1; justify-content: start; margin-top: var(--space-12); }
+  :root[data-compact=mod] .market-heading .account:has(.auth-provider) { grid-area: auto; margin-top: 0; }
+  :root[data-compact=mod] .auth-provider { padding-inline: var(--space-4); }
+}
 @media (max-width: 380px) {
   .tabs { --pad: var(--space-8); }
   .tabs .publish-link:not(.cta) { margin-left: 0; }
+  .back { padding-right: 0; }
   .queue { grid-template-columns: minmax(0, 1fr); }
   .steps .num { display: none; }
   .steps button:not(.cta) { padding-inline: var(--space-8); }

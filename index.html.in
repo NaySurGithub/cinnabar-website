@@ -30,11 +30,11 @@
     .px { font-family: var(--pixel); font-weight: 400; text-transform: uppercase; letter-spacing: 0; -webkit-font-smoothing: none; }
 
     /* ---------- Attract mode ---------- */
-    .hero { position: relative; isolation: isolate; min-height: 100svh; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; padding: var(--site-header-height) var(--gutter) 40px; overflow: clip; text-align: center; }
+    .hero { position: relative; isolation: isolate; min-height: 100svh; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; justify-items: center; padding: var(--site-header-height) var(--gutter) 40px; overflow: clip; text-align: center; }
 
     /* The score line: real numbers along the top edge, like a cabinet's HUD. */
-    .hud { --hud-rule: #ffffff1f; display: flex; align-items: center; justify-content: space-between; gap: 8px 24px; width: min(100%, var(--page)); padding-block: 12px; border-bottom: 2px dashed var(--hud-rule); }
-    .scoreline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 40px; text-align: left; }
+    .hud { display: flex; align-items: center; justify-content: space-between; gap: 8px 24px; width: min(100%, var(--page)); min-height: 74px; padding-block: 12px; border-bottom: 2px dashed var(--hud-rule); }
+    .scoreline { display: flex; align-items: baseline; gap: 8px 40px; text-align: left; }
     .score { display: flex; align-items: baseline; gap: 12px; white-space: nowrap; }
     .score dt { color: var(--quiet); font: 400 16px/1 var(--pixel); text-transform: uppercase; -webkit-font-smoothing: none; }
     /* Measured numbers are never in the pixel face, whose 4 reads as a 9. */
@@ -49,10 +49,10 @@
 
     .hero-main { align-self: center; display: flex; flex-direction: column; align-items: center; width: 100%; padding-block: 32px 40px; }
     .logo-motion { width: min(100%, 720px, 92svh); margin: calc(min(100%, 720px, 92svh) * -.055) 0 calc(min(100%, 720px, 92svh) * -.075); }
-    .logo { width: 100%; filter: drop-shadow(0 12px 18px #000000b3); }
+    .logo { width: 100%; filter: drop-shadow(0 12px 18px var(--logo-shade)); }
     /* Positioned, so the logotype's drop shadow falls behind the words and not over them. */
     .description, .closing-line { position: relative; }
-    .description { font: 800 clamp(26px, 2.9vw, 40px)/1.08 var(--sans); font-stretch: 112%; letter-spacing: -.02em; text-wrap: balance; text-shadow: 0 2px 0 var(--ground), 0 0 24px #0b0708; }
+    .description { font: 800 clamp(26px, 2.9vw, 40px)/1.08 var(--sans); font-stretch: 112%; letter-spacing: -.02em; text-wrap: balance; text-shadow: 0 2px 0 var(--ground), 0 0 24px var(--ground); }
     .edition { margin-top: 16px; color: var(--soft); font: 400 16px/1 var(--pixel); text-transform: uppercase; -webkit-font-smoothing: none; text-shadow: 0 2px var(--ground); }
     .actions { display: flex; flex-direction: column; align-items: center; gap: 16px; margin-top: 40px; max-width: 100%; }
     .press { color: var(--ink); font: 400 16px/1 var(--pixel); text-transform: uppercase; -webkit-font-smoothing: none; text-shadow: 0 2px var(--ground); }
@@ -68,7 +68,7 @@
     .download-count { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin-top: 8px; color: var(--soft); font: 400 15px/1.4 var(--sans); text-shadow: 0 1px 2px var(--ground), 0 0 12px var(--ground); }
     .download-count:empty { visibility: hidden; }
     .download-count svg { width: 14px; height: 14px; fill: currentColor; }
-    .download-count a { display: inline-flex; align-items: center; gap: .3em; min-height: 48px; text-decoration: underline; text-decoration-color: #ffffff4d; text-decoration-thickness: 2px; }
+    .download-count a { display: inline-flex; align-items: center; gap: .3em; min-height: 48px; text-decoration: underline; text-decoration-color: var(--link-rule); text-decoration-thickness: 2px; }
     .download-count a:hover { color: var(--ink); text-decoration-color: currentColor; }
     .download-count strong { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
 
@@ -94,7 +94,7 @@
     .chart-summary { grid-column: 2; grid-row: 1 / span 2; align-self: end; min-height: 1.5em; color: var(--soft); font: 400 17px/1.5 var(--sans); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .chart-screen { position: relative; margin-top: 20px; padding: 20px 20px 12px 48px; border: 4px solid; border-image: var(--box-quiet) 4 fill / 4px stretch; }
     /* Faint scan gaps across the score screen only; they leave with the effects. */
-    :root[data-fx="on"] .chart-screen::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: repeating-linear-gradient(to bottom, #0000 0 3px, #0000002e 3px 4px); }
+    :root[data-fx="on"] .chart-screen::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: repeating-linear-gradient(to bottom, transparent 0 3px, var(--scan-gap) 3px 4px); }
     .chart-body { position: relative; display: grid; align-items: center; min-height: 260px; }
     #history-plot { display: block; width: 100%; height: 260px; overflow: visible; touch-action: pan-y; }
     #history-plot[hidden] { display: none; }
@@ -130,20 +130,20 @@
     /* ---------- Gallery: the owner's captures in pixel frames ---------- */
     .gallery, .gallery-featured { display: grid; gap: 24px; }
     .gallery { padding-top: 96px; }
-    .frame { padding: 2px; border: 10px solid; border-image: var(--frame) 10 fill / 10px stretch; }
+    /* Every frame is the shape of the opening capture. A wider capture is shown whole, with a mat above and below it. */
+    .frame { display: grid; align-content: center; aspect-ratio: 2356 / 1434; padding: 2px; border: 10px solid; border-image: var(--frame) 10 fill / 10px stretch; }
     .frame img { width: 100%; background: var(--raise); }
     @media (min-width: 901px) {
       .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 32px; }
       .gallery > h2 { grid-column: 1 / -1; margin-bottom: 8px; }
-      /* Let the gap between the two smaller captures absorb differences in height. */
-      .gallery-featured { grid-column: 1 / -1; grid-template-columns: 65% minmax(0, 1fr); column-gap: 32px; }
+      .gallery-featured { grid-column: 1 / -1; grid-template-columns: 65% minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
       .shot-sunset { grid-row: span 2; }
-      .shot-pvp { align-self: end; }
+      :is(.shot-forest, .shot-pvp) .frame { height: 100%; aspect-ratio: auto; }
     }
 
     /* ---------- Continue: a chamber under the world, lit by its own ore ---------- */
     .closing { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 680px; margin-top: 80px; padding: 144px var(--gutter); overflow: clip; text-align: center; }
-    .closing-logo { width: min(100%, 400px); margin: -22px 0 -28px; filter: drop-shadow(0 10px 16px #000000b3); }
+    .closing-logo { width: min(100%, 400px); margin: -22px 0 -28px; filter: drop-shadow(0 10px 16px var(--logo-shade)); }
     .closing-line { font: 800 clamp(24px, 2.4vw, 34px)/1.12 var(--sans); font-stretch: 112%; letter-spacing: -.02em; text-wrap: balance; text-shadow: 0 2px var(--ground); }
     .closing-label { margin-top: 40px; color: var(--soft); font: 400 16px/1 var(--pixel); text-transform: uppercase; -webkit-font-smoothing: none; }
     /* Three systems over the two Mac builds, so the keys make one even block. */
@@ -218,12 +218,19 @@
       #history-plot text[text-anchor="middle"] { display: none; }
       .closing { min-height: 600px; margin-top: 64px; padding-block: 112px; }
     }
+    @media (min-width: 641px) and (max-width: 800px) {
+      /* The numbers fill one line here, so the effects switch always takes the next. */
+      .hud { flex-wrap: wrap; min-height: 122px; }
+      .scoreline { flex-basis: 100%; }
+      .fx-toggle { margin-left: -12px; }
+    }
     @media (max-width: 640px) {
       /* The warning must be on the first screen, so the live numbers follow it here. */
       .hero { grid-template-rows: auto auto 1fr; }
       .hud { order: 3; align-self: start; margin-top: 24px; border-bottom: 0; border-top: 2px dashed var(--hud-rule); }
       .hud { flex-direction: column; align-items: stretch; gap: 4px; padding-top: 12px; }
-      .scoreline { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+      .scoreline { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 14px 16px; }
+      .score dt { min-width: 96px; }
       .score { flex-direction: column; align-items: flex-start; gap: 6px; }
       .score-average { display: none; }
       .fx-toggle { align-self: flex-start; margin-left: -12px; }
@@ -241,6 +248,9 @@
       .command-row { flex-direction: column; }
       #install-command { flex: none; }
     }
+    @media (max-width: 380px) {
+      .scoreline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
   </style>
 </head>
 <body class="site">
@@ -256,10 +266,9 @@
       <div class="hud" data-clear-sky="row">
         <dl class="scoreline" data-scoreline aria-label="Live numbers">
           <div class="score score-online"><dt>Online</dt><dd><span data-score="online" data-missing>--</span><span class="trend" data-trend hidden><span class="visually-hidden" data-trend-text></span></span></dd></div>
-          <div class="score"><dt>Peak 24h</dt><dd data-score="peak" data-missing>--</dd></div>
-          <div class="score score-average"><dt>Avg 24h</dt><dd data-score="average" data-missing>--</dd></div>
+          <div class="score"><dt>Peak <span class="figure">24h</span></dt><dd data-score="peak" data-missing>--</dd></div>
+          <div class="score score-average"><dt>Avg <span class="figure">24h</span></dt><dd data-score="average" data-missing>--</dd></div>
           <div class="score"><dt>Users</dt><dd data-score="unique" data-missing>--</dd></div>
-          <div class="score"><dt>Downloads</dt><dd data-score="downloads" data-missing>--</dd></div>
         </dl>
         <button type="button" class="fx-toggle" data-fx-toggle aria-pressed="true"><span class="fx-switch" aria-hidden="true"></span>Effects <span class="fx-state" data-fx-state aria-hidden="true">On</span></button>
       </div>

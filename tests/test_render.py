@@ -576,6 +576,9 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(len(descriptors), 1)
         self.assertEqual(descriptors[0]["name"], "packets")
         self.assertTrue(descriptors[0]["packet_only"])
+        self.assertEqual(descriptors[0]["description"], RENDER.PERMISSIONS["packets"])
+        # A permission the site has no words for yet keeps the client's.
+        self.assertEqual(RENDER.capability_descriptors(text.replace("packets", "newcomer"))[0]["description"], "Packet authority.")
         with self.assertRaisesRegex(ValueError, "unsupported grant type"):
             RENDER.capability_descriptors(text.replace("bool", "u64"))
 
@@ -588,6 +591,7 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(config["marketplace"], {"backend": "http", "api_url": "https://fixture-api.invalid/v1"})
         caps = (self.output / "marketplace-capabilities.js").read_text(encoding="utf-8")
         self.assertIn('"label": "Fixture HUD"', caps)
+        self.assertIn(json.dumps(RENDER.PERMISSIONS["hud"]), caps)
         page = (self.output / "mods/index.html").read_text(encoding="utf-8")
         self.assertNotIn("@@", page)
         self.assertIn('id="preview-note"', page)

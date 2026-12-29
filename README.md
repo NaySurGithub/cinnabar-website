@@ -20,12 +20,13 @@ node --test tests/*.test.cjs
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
-Three JavaScript test files check layout in Chrome: the gallery, `tests/benchmarks-browser.test.cjs` for every state of
-`/benchmarks/`, and `tests/site-browser.test.cjs` for every other page. The last two run axe and measure targets, overflow,
+Four JavaScript test files use Chrome: the gallery, `tests/benchmarks-browser.test.cjs` for every state of
+`/benchmarks/`, `tests/site-browser.test.cjs` for the layout of every other page, and `tests/site-behaviour.test.cjs` for what those
+pages do. The two in the middle run axe and measure targets, overflow,
 overlapping and cut-off text, layout shift, focus and the first screen. They use `google-chrome` or the browser named by
 `CHROME_BIN`, and are skipped without one.
 
-`tests/site-pages.cjs` lists every page state the last file opens. It serves the normal build and answers its API requests from the
+`tests/site-pages.cjs` lists every page state the last two open. It serves the normal build and answers its API requests from the
 preview's fictional marketplace, with made-up counts. Add a state there when a page gains a screen.
 
 `dist/` contains generated files. `source.json` pins a full client commit and
@@ -55,10 +56,10 @@ as the current page, and uses a dark theme without theme or print controls.
 Sidebar chapter numbers are disabled; upstream chapter titles are preserved.
 `docs-theme/head.hbs` declares `exports`, `module` and `define` before the book's
 bundled scripts, because a chapter heading with one of those ids would otherwise
-break search and code copying on that chapter. `docs-theme/cinnabar.js` closes the
-phone drawer on a tap outside it or Escape, lets long names in tables break, and makes
+break search and code copying on that chapter. `docs-theme/cinnabar.js` keeps focus inside
+the phone drawer, closes it on a tap outside it, Escape or a search, lets long names in tables break, and makes
 a sideways-scrolling table or code block focusable. After the build the renderer adds a skip link
-and the site's footer to every chapter, drops table columns in which every cell is empty, and corrects ARIA that mdBook
+and the site's footer to every chapter, drops table columns in which every cell is empty, labels the cells of wider tables so phones can stack them, and corrects ARIA that mdBook
 puts on elements that may not carry it. The Rust playground is off, because the examples need the client's own crate.
 A missing chapter shows `MISSING_CHAPTER` from `render.py` unless the client's book has its own `404.md`.
 
@@ -130,8 +131,8 @@ page, the mod and the book), also with status 404. No route falls back to the la
 HUD Layout, profiles and import steps. The download button uses the shared API origin
 and the anonymous `/v1/mod/download` endpoint. The home page, mod page and book
 share the same navigation, with the current destination marked on each page. Every
-page also links to the marketplace and the benchmarks; the book hides those links below 1080 px and
-1200 px, where they would run into the sidebar and search controls. Below 880 px the header uses short labels
+page also links to the marketplace and the benchmarks. The book uses short labels below 1200 px and moves those two links into its
+chapter drawer below 768 px, where its own controls take their room. Below 880 px the header uses short labels
 ("Market", "Bench", "Mod"), below 660 px it drops the wordmark, below 560 px the GitHub icon and below 390 px the Discord icon.
 
 `assets/mod/` holds three in-game screenshots of the released mod in a
@@ -271,8 +272,9 @@ saved hash and send timestamp. Installed mods are managed in Cinnabar.
 See [docs/marketplace.md](docs/marketplace.md)
 for integration, local verification and rollout requirements.
 
-Permission labels/types come from the pinned client's `grants.rs` through
-`source.json`. Command diffs include exact added/removed values; unsupported
+Permission labels, types and sensitivity come from the pinned client's `grants.rs` through
+`source.json`. Its descriptions are written for developers, so `PERMISSIONS` in `render.py` says the same for players;
+a permission without a line there shows the client's. Check them against the book's Grants chapter when the client changes. Command diffs include exact added/removed values; unsupported
 new field types fail the build. A disposable worker uses pinned Jco/Wasmtime
 component parsing to validate structure/types and nested guest bytecode without
 instantiating uploaded code. A timeout or parser failure blocks submission.
