@@ -188,14 +188,44 @@ test('a page that arrives in pieces never moves what a phone already shows', {ti
   assert.deepEqual(wrong, {});
 });
 
-test('a slow device sees the loading line stay where it is', {timeout: PATIENCE}, async t => {
+test('the loading line never covers the tabs, and a tap on one goes through', {timeout: PATIENCE}, async t => {
   const wrong = {};
-  await each(t, ['mods-signed-in', 'mod-detail-moderator', 'mods-review', 'dashboard-roles'].flatMap(name => [[name, true], [name, false]]), async ([name, touch]) => {
+  await each(t, ['mods', 'mods-signed-in', 'mods-review', 'dashboard-roles'].flatMap(name => [[320, 568], [360, 640], [390, 844], [568, 320], [640, 360], [844, 390], [1440, 900]].map(size => [name, ...size])), async ([name, width, height]) => {
+    // The account has answered, so the tabs are there, and the rest of the screen is still on its way.
+    const page = await open(site, name, {viewport: {width, height}, touch: width < 1080, delay: 1500, until: '#navigation a'});
+    const covered = await page.evaluate(() => {
+      const line = document.querySelector('#app > [role="status"]'), found = [];
+      if (!line || !line.checkVisibility({visibilityProperty: true})) return ['there is no loading line'];
+      const text = document.createRange(); text.selectNodeContents(line);
+      for (const at of [line.getBoundingClientRect(), text.getBoundingClientRect()]) for (const node of document.querySelectorAll('.site-header, .market-heading h1, .market-heading p, #account button, #navigation a')) {
+        const box = node.getBoundingClientRect();
+        if (box.width && Math.min(at.right, box.right) > Math.max(at.left, box.left) && Math.min(at.bottom, box.bottom) > Math.max(at.top, box.top)) found.push(node.textContent.trim().slice(0, 20) + ' is under it');
+      }
+      if (getComputedStyle(line).pointerEvents !== 'none') found.push('it takes taps');
+      return [...new Set(found)];
+    });
+    if (covered.length) wrong[`${name} ${width}x${height}`] = covered;
+    await page.done();
+  });
+  await each(t, ['mods', 'mods-signed-in'].flatMap(name => [[320, 568], [360, 640], [844, 390]].map(size => [name, ...size])), async ([name, width, height]) => {
+    const page = await open(site, name, {viewport: {width, height}, touch: true, delay: 520, until: '#navigation a'}), box = await page.locator('#navigation a', {hasText: 'library'}).boundingBox();
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(100);
+    const {hash} = new URL(page.url());
+    if (hash !== '#/library') wrong[`${name} ${width}x${height}, a tap on Library`] = `leads to "${hash}"`;
+    await page.done();
+  });
+  assert.deepEqual(wrong, {});
+});
+
+test('a slow device sees nothing jump while a screen loads', {timeout: PATIENCE}, async t => {
+  const wrong = {};
+  await each(t, ['mods-signed-in', 'mod-detail-moderator', 'mods-review', 'dashboard-roles'].flatMap(name => [[320, 568], [360, 640], [390, 844], [1440, 900]].map(size => [name, ...size])), async ([name, width, height]) => {
     // Slowly enough for each half-drawn screen to reach the display, as it does on an old phone.
-    const page = await open(site, name, {viewport: touch ? PHONE : DESKTOP, touch, delay: 400, slow: 12});
+    const page = await open(site, name, {viewport: {width, height}, touch: width < 1080, delay: 400, slow: 12});
     await page.waitForTimeout(500);
     const {shift, moved} = await page.evaluate(() => ({shift: window.shift, moved: window.shifted.join(' | ').slice(0, 160)}));
-    if (shift >= .05) wrong[`${name} ${touch ? 'phone' : 'desktop'}`] = `${shift.toFixed(3)} ${moved}`;
+    if (shift >= .02) wrong[`${name} ${width}x${height}`] = `${shift.toFixed(3)} ${moved}`;
     await page.done();
   });
   assert.deepEqual(wrong, {});

@@ -154,8 +154,8 @@ async function start() {
   return {browser, origin: `http://127.0.0.1:${server.address().port}`, stop: async () => { if (browser) await browser.close(); server.close(); }};
 }
 
-/** Opens one state. `touch` makes the browser a phone, and `delay` and `fonts` hold every API answer or font back for that many milliseconds, and `slow` divides the processor's speed. */
-async function open({browser, origin}, name, {viewport = DESKTOP, touch = false, scale = 1, motion = 'reduce', delay = 0, fonts = 0, slow = 1, act = true} = {}) {
+/** Opens one state. `touch` makes the browser a phone, and `delay` and `fonts` hold every API answer or font back for that many milliseconds, and `slow` divides the processor's speed. `until` returns sooner, as soon as that part shows. */
+async function open({browser, origin}, name, {viewport = DESKTOP, touch = false, scale = 1, motion = 'reduce', delay = 0, fonts = 0, slow = 1, act = true, until = ''} = {}) {
   const state = STATES[name], api = await createApi(state.api || {});
   const context = await browser.newContext({viewport, hasTouch: touch, isMobile: touch, deviceScaleFactor: scale, reducedMotion: motion, locale: 'en-US', timezoneId: 'UTC',
     userAgent: touch ? 'Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 Chrome/150.0.0.0 Mobile Safari/537.36' : 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/150.0.0.0 Safari/537.36'});
@@ -184,7 +184,7 @@ async function open({browser, origin}, name, {viewport = DESKTOP, touch = false,
   await page.goto(origin + state.url);
   await page.evaluate(() => document.fonts.ready);
   if (state.act && act) { await page.waitForSelector(state.url.startsWith('/mods/') || state.url.startsWith('/dashboard/') ? MARKET : 'main'); await state.act(page); }
-  await page.waitForSelector(state.act && !act ? 'main' : state.ready);
+  await page.waitForSelector(until || (state.act && !act ? 'main' : state.ready));
   await page.evaluate(() => document.fonts.ready);
   return Object.assign(page, {errors, done: () => context.close()});
 }

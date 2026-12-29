@@ -53,7 +53,7 @@ PERMISSIONS = {
     "item_use": "Uses the item in your hand again and again while you hold the button, without the usual short wait. Items that recharge still take their time.",
     "controls": "Sees the keys and buttons you press in the game, and can take some over. It can also add touch buttons and text boxes.",
     "hud": "Puts its own cards, labels and crosshair on your screen, and can restyle name tags, tooltips and the flash when you are hurt.",
-    "interaction": "Changes how far you can hit, up to a limit Cinnabar sets, and can press or hold attack for you. Together with Terrain, it can also break blocks at once.",
+    "interaction": "Changes how far you can hit, up to a limit Cinnabar sets. Can repeat attacks while you hold the attack button and keep mining the block you’re pointing at. Together with Terrain, it can also break blocks at once.",
     "movement": "Reads how you are moving, and can move and jump for you.",
     "settings": "Saves its settings in one small file on your device.",
     "render": "Adds visual effects and shapes to the world you see.",

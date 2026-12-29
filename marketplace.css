@@ -118,10 +118,13 @@ main:has(.editor) ~ .feedback { position: static; }
 /* The account, tabs and first screen arrive after the page, so each has its room from the start. */
 .account { display: flex; align-items: center; justify-content: flex-end; min-width: 0; min-height: var(--target); grid-column: 2; }
 @media (scripting: enabled) {
-  body:has(#app > .empty[role=status]) .site-foot { display: none; }
-  body:has(#app > .empty[role=status]) #app { visibility: hidden; }
-  /* It keeps to one place on the screen, because the account and the tabs grow above it while it is shown. */
-  #app > .empty[role=status] { position: fixed; inset: 45% 0 auto; padding: 0; visibility: visible; }
+  body:has(#app > p.empty[role=status]) .site-foot { display: none; }
+  /* The loading line stands in the empty screen below the tabs, measured from its lower edge: the account and the tabs grow above
+     it while it is shown, and there they never push it. On a screen without that room it follows right under them. */
+  #app:has(> p.empty[role=status]) { display: flex; flex-direction: column; justify-content: end; padding-block: var(--space-24) 22svh; visibility: hidden; }
+  /* A tab row without tabs, or an account's line without an account, is only a rule that would jump when they arrive. */
+  .tabs:empty, :root[data-compact] .market-heading:has(> .account:empty) { visibility: hidden; }
+  #app > p.empty[role=status] { align-self: center; padding: 0; visibility: visible; pointer-events: none; }
 }
 /* The shared reduced-motion rule gives everything a very short transition, which would uncover the screen one level per frame. */
 #app, #app * { transition: none !important; }

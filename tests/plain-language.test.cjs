@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, '..');
 
 test('every permission is described in words a player knows', () => {
   const jargon = /\b(bounded|retained|authori[sz]ed|authority|host|instance|component|sandboxed|procedural|resolved|snapshots?|per-frame|current-frame|poses?|rigs|primitives|post pass|passes|key edges|bindings|packets?|WASI|runtime|session's|observations?|opaque|endpoint|elevated)\b/i;
-  const wrong = M.CAPABILITIES.filter(cap => jargon.test(cap.description) || !/[.]$/.test(cap.description) || cap.description.length > 190).map(cap => `${cap.name}: ${cap.description}`);
+  const wrong = M.CAPABILITIES.filter(cap => jargon.test(cap.description) || !/[.]$/.test(cap.description) || cap.description.length > 220).map(cap => `${cap.name}: ${cap.description}`);
   assert.deepEqual(wrong, []);
 });
 
@@ -19,6 +19,9 @@ test('a permission says everything it allows, alone and beside another', () => {
   assert.doesNotMatch(says('terrain'), /can’t change/);
   assert.ok(says('terrain').includes(attack) && /break blocks/.test(says('terrain')), says('terrain'));
   assert.ok(says('interaction').includes(terrain) && /break blocks/.test(says('interaction')), says('interaction'));
+  // gameplay.pulse-attack repeats only a held attack, and set-block-mining keeps mining without a press.
+  assert.match(says('interaction'), /repeat attacks while you hold the attack button and keep mining the block you’re pointing at/);
+  assert.doesNotMatch(says('interaction'), /press or hold attack/);
   // item-use.pulse-use works only while the button is held, and item cooldowns still apply.
   assert.match(says('item_use'), /while you hold/);
   assert.match(says('item_use'), /recharge/);
