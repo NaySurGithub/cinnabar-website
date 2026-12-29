@@ -98,7 +98,7 @@ select { appearance: none; padding: 0 var(--space-40) 0 var(--space-12); backgro
 .notice::before { content: ""; position: absolute; left: var(--space-16); top: 20px; width: 8px; height: 8px; background: var(--red-line); }
 .empty { grid-column: 1 / -1; display: grid; justify-items: center; gap: var(--space-12); padding: var(--space-48) var(--space-16); color: var(--soft); text-align: center; }
 .empty h2 { font: 800 26px/1.15 var(--sans); font-stretch: 108%; letter-spacing: -.02em; color: var(--ink); }
-.empty p { max-width: 48ch; text-wrap: balance; }
+.empty p { max-width: 440px; text-wrap: balance; }
 .empty .btn { margin-top: var(--space-8); }
 /* What just happened. It stays in view at the bottom of the screen, because the control that caused it can be anywhere. */
 .feedback { position: sticky; bottom: var(--space-16); z-index: 30; align-self: center; width: fit-content; max-width: 100%; color: var(--ink); font-size: 15px; }
@@ -144,7 +144,7 @@ main:has(.editor) ~ .feedback { position: static; }
 .tabs :is(.active, [aria-current=page])::after { content: ""; position: absolute; inset: auto var(--pad) -2px; height: 4px; background: var(--red-line); }
 .tabs .publish-link:not(.cta) { margin-left: auto; color: var(--ink); }
 /* Room for two digits, so the tabs after the library stay put when its count changes. */
-.tabs .count { min-width: 3.4ch; font-size: 15px; }
+.tabs .count { min-width: 30px; font-size: 15px; }
 
 /* Every screen but the catalogue and the library puts the account on the tabs' own line and starts with its title. */
 :root[data-compact] .market-heading > :not(.account) { display: none; }
@@ -257,7 +257,7 @@ main:has(.editor) ~ .feedback { position: static; }
 .checkline { display: flex; align-items: center; gap: 10px; }
 .checkline .icon { color: var(--soft); }
 .permission-value { color: var(--soft); font: 400 13px/1.5 var(--mono); overflow-wrap: anywhere; }
-.markdown { max-width: 66ch; color: var(--soft); font-size: 17px; line-height: 1.6; overflow-wrap: anywhere; }
+.markdown { max-width: 643px; color: var(--soft); font-size: 17px; line-height: 1.6; overflow-wrap: anywhere; }
 .markdown > :first-child { margin-top: 0; }
 .markdown h2 { margin: var(--space-32) 0 var(--space-8); color: var(--ink); }
 .markdown h3 { margin: var(--space-24) 0 var(--space-8); color: var(--ink); }

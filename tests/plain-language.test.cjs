@@ -25,6 +25,12 @@ test('a project without a name asks for one', () => {
   assert.match(M.validateListing({name: 'x'.repeat(65), summary: 'A valid project summary.', version: '1.0.0'}).name, /64 characters or fewer/);
 });
 
+test('no width depends on which font has loaded', () => {
+  // A `ch` is the width of a zero in the font on screen, so a box measured in it changes size when the real font arrives, and its text wraps again.
+  const files = ['site-header.css', 'arcade.css', 'marketplace.css', 'benchmarks.css', 'docs-theme/cinnabar.css', 'index.html.in', 'mod.html.in', '404.html.in'];
+  assert.deepEqual(files.flatMap(file => (fs.readFileSync(path.join(root, file), 'utf8').match(/[\w-]+:[^;{}]*\d(?:ch|ex)\b[^;{}]*/g) || []).map(rule => file + ': ' + rule)), []);
+});
+
 test('every colour comes from a token', () => {
   const files = ['site-header.css', 'arcade.css', 'marketplace.css', 'benchmarks.css', 'docs-theme/cinnabar.css', 'index.html.in', 'mod.html.in', '404.html.in', 'mods.html.in', 'dashboard.html.in'], raw = [];
   for (const file of files) {

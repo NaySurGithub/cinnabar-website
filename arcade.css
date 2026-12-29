@@ -14,7 +14,7 @@
 .fx-switch::after { content: ""; position: absolute; top: 4px; left: 4px; width: 8px; height: 8px; background: var(--quiet); }
 .fx-toggle[aria-pressed="true"] .fx-switch { background: var(--red-press); }
 .fx-toggle[aria-pressed="true"] .fx-switch::after { left: 16px; background: var(--ink); }
-.fx-state { min-width: 3ch; text-align: left; }
+.fx-state { min-width: 36px; text-align: left; }
 
 /* The attract-mode WARNING screen: legible prose in a red pixel frame. It never blinks. */
 .warning { position: relative; isolation: isolate; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px 28px; align-items: start; width: min(100%, 840px); padding: 22px 28px 24px; text-align: left; }

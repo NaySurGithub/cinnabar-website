@@ -69,7 +69,7 @@
     .lead a:hover { text-decoration-color: currentColor; }
     .head { display: grid; justify-items: center; gap: 20px; text-align: center; }
     .head .section-title { justify-self: stretch; }
-    .head .lead { max-width: 60ch; }
+    .head .lead { max-width: 584px; }
 
     /* Character select: every module is a tile on the board, grouped by kind. */
     .catalog { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 32px; margin-top: 40px; }

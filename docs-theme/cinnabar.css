@@ -6,7 +6,7 @@
     --color-scheme: dark;
     /* Tables and code use the whole column; prose keeps a shorter line inside it. */
     --content-max-width: 760px;
-    --measure: 66ch;
+    --measure: 600px;
     --sidebar-target-width: 288px;
     --sidebar-resize-indicator-width: 6px;
     --menu-bar-height: 44px;
