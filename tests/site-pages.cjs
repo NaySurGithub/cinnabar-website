@@ -154,8 +154,12 @@ async function start() {
   return {browser, origin: `http://127.0.0.1:${server.address().port}`, stop: async () => { if (browser) await browser.close(); server.close(); }};
 }
 
-/** Opens one state. `touch` makes the browser a phone, and `delay` and `fonts` hold every API answer or font back for that many milliseconds, and `slow` divides the processor's speed. `until` returns sooner, as soon as that part shows. */
-async function open({browser, origin}, name, {viewport = DESKTOP, touch = false, scale = 1, motion = 'reduce', delay = 0, fonts = 0, slow = 1, act = true, until = ''} = {}) {
+/**
+ * Opens one state. `touch` makes the browser a phone, `delay` and `fonts` hold every API answer or font back for that many
+ * milliseconds, and `slow` divides the processor's speed. `until` returns sooner, as soon as that part shows. Requests that match
+ * `hold` are never answered, which keeps a screen loading for as long as a check needs.
+ */
+async function open({browser, origin}, name, {viewport = DESKTOP, touch = false, scale = 1, motion = 'reduce', delay = 0, fonts = 0, slow = 1, act = true, until = '', hold = null} = {}) {
   const state = STATES[name], api = await createApi(state.api || {});
   const context = await browser.newContext({viewport, hasTouch: touch, isMobile: touch, deviceScaleFactor: scale, reducedMotion: motion, locale: 'en-US', timezoneId: 'UTC',
     userAgent: touch ? 'Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 Chrome/150.0.0.0 Mobile Safari/537.36' : 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/150.0.0.0 Safari/537.36'});
@@ -171,6 +175,7 @@ async function open({browser, origin}, name, {viewport = DESKTOP, touch = false,
   await page.route(url => url.origin !== origin, async route => {
     const request = route.request(), url = new URL(request.url());
     if (request.isNavigationRequest()) return route.fulfill({status: 204});
+    if (hold?.test(url.pathname)) return;
     if (delay) await new Promise(resolve => setTimeout(resolve, delay));
     const answer = await api(request.method(), url, request.postDataJSON?.() || undefined).catch(() => null);
     const headers = {'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true'};

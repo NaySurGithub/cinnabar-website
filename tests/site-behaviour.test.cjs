@@ -189,10 +189,10 @@ test('a page that arrives in pieces never moves what a phone already shows', {ti
 });
 
 test('the loading line never covers the tabs, and a tap on one goes through', {timeout: PATIENCE}, async t => {
-  const wrong = {};
+  const wrong = {}, REST = /\/v1\/(?!me$)/;
   await each(t, ['mods', 'mods-signed-in', 'mods-review', 'dashboard-roles'].flatMap(name => [[320, 568], [360, 640], [390, 844], [568, 320], [640, 360], [844, 390], [1440, 900]].map(size => [name, ...size])), async ([name, width, height]) => {
-    // The account has answered, so the tabs are there, and the rest of the screen is still on its way.
-    const page = await open(site, name, {viewport: {width, height}, touch: width < 1080, delay: 1500, until: '#navigation a'});
+    // The account answers, so the tabs are there, and nothing else ever does.
+    const page = await open(site, name, {viewport: {width, height}, touch: width < 1080, hold: REST, until: '#navigation a'});
     const covered = await page.evaluate(() => {
       const line = document.querySelector('#app > [role="status"]'), found = [];
       if (!line || !line.checkVisibility({visibilityProperty: true})) return ['there is no loading line'];
@@ -208,7 +208,7 @@ test('the loading line never covers the tabs, and a tap on one goes through', {t
     await page.done();
   });
   await each(t, ['mods', 'mods-signed-in'].flatMap(name => [[320, 568], [360, 640], [844, 390]].map(size => [name, ...size])), async ([name, width, height]) => {
-    const page = await open(site, name, {viewport: {width, height}, touch: true, delay: 520, until: '#navigation a'}), box = await page.locator('#navigation a', {hasText: 'library'}).boundingBox();
+    const page = await open(site, name, {viewport: {width, height}, touch: true, delay: 520, hold: REST, until: '#navigation a'}), box = await page.locator('#navigation a', {hasText: 'library'}).boundingBox();
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
     await page.waitForTimeout(100);
     const {hash} = new URL(page.url());
