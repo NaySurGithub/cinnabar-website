@@ -195,7 +195,7 @@
 
   /* ---------- The surface: night over blocky hills, lit from below by a cinnabar formation ---------- */
 
-  function buildSurface(W, H, P, side) {
+  function buildSurface(W, H, P, side, band) {
     const narrow = W < 240;
     const random = rng(SEED);
     const horizon = Math.round(H * .64);
@@ -236,7 +236,8 @@
     // A waxing gibbous moon: a pixel disc lit from the upper left, a dithered terminator, rimmed craters and a two-step halo.
     const ms = narrow ? 11 : 17;
     // On a phone the moon and its halo sit against the right edge, clear of the centred lines of text.
-    const mx = narrow ? W - ms - 9 : Math.round(W * .13), my = Math.round(H * (narrow ? .245 : .18)) + ext;
+    // Behind a page heading it moves to the open sky after the title.
+    const mx = band ? Math.round(W * (narrow ? .4 : .5)) : narrow ? W - ms - 9 : Math.round(W * .13), my = (band && narrow ? 6 : Math.round(H * (narrow ? .245 : .18))) + ext;
     const mr = ms / 2, mcx = mx + mr, mcy = my + mr;
     for (let y = my - 9; y < my + ms + 9; y++) {
       for (let x = mx - 9; x < mx + ms + 9; x++) {
@@ -490,6 +491,7 @@
     const kind = canvas.dataset.scene;
     const side = canvas.dataset.ore === 'left' ? -1 : 1;
     const parallax = canvas.dataset.parallax !== 'off';
+    let quiet = [];
     let P, world, scale = 1, dpr = 1, tick = 0, last = 0, visible = true, raf = 0, embers = [], sweep = -999, lastOffset = -1;
 
     /** Picks a whole device-pixel scale, sizes the canvas to cover its host, and rebuilds the world. */
@@ -497,7 +499,8 @@
       const cssW = host.clientWidth, cssH = host.clientHeight;
       if (!cssW || !cssH) return;
       dpr = window.devicePixelRatio || 1;
-      const art = cssW >= 1200 ? 4 : cssW >= 640 ? 3 : 2;
+      // A heading band is short, so its art is one step smaller and the crystals keep their tips.
+      const band = 'band' in canvas.dataset, art = (cssW >= 1200 ? 4 : cssW >= 640 ? 3 : 2) - (band && cssW >= 640 ? 1 : 0);
       scale = Math.max(1, Math.round(art * dpr));
       const W = Math.ceil(cssW * dpr / scale), H = Math.ceil(cssH * dpr / scale);
       if (world && world.W === W && world.H === H) return;
@@ -506,10 +509,24 @@
       if (bloom) { bloom.width = W; bloom.height = H; bloom.style.width = canvas.style.width; bloom.style.height = canvas.style.height; }
       host.style.setProperty('--px', `${scale / dpr}px`);
       P = P || makePalette();
-      world = kind === 'deep' ? buildDeep(W, H, P.word) : buildSurface(W, H, P.word, side);
+      world = kind === 'deep' ? buildDeep(W, H, P.word) : buildSurface(W, H, P.word, side, band);
       embers = [];
+      clearSky();
       draw();
     }
+
+    /** Finds the words over the sky, in native pixels, so no star lands beside them and reads as a full stop or an accent. */
+    function clearSky() {
+      const box = host.getBoundingClientRect(), pad = 8, beside = 32, unit = dpr / scale;
+      const header = host.closest('.hero, .lost') && document.querySelector('.site .site-header');
+      quiet = header ? [{ left: 0, right: Infinity, top: 0, bottom: header.offsetHeight * unit }] : [];
+      for (const words of host.parentElement.querySelectorAll('[data-clear-sky]')) {
+        const at = words.getBoundingClientRect(), row = words.dataset.clearSky === 'row';
+        if (at.width) quiet.push({ left: row ? 0 : (at.left - box.left - beside) * unit, right: row ? Infinity : (at.right - box.left + beside) * unit,
+          top: (at.top - box.top - pad) * unit, bottom: (at.bottom - box.top + pad) * unit });
+      }
+    }
+    const covered = (x, y) => quiet.some(at => x >= at.left && x <= at.right && y >= at.top && y <= at.bottom);
 
     const moving = () => !('still' in canvas.dataset) && root.dataset.fx !== 'off' && !reduceQuery.matches;
 
@@ -554,6 +571,7 @@
           if (level < 0) continue;
           ctx.fillStyle = shades[level];
           const y = star.y + skyY;
+          if (covered(star.x, y)) continue;
           ctx.fillRect(star.x, y, 1, 1);
           if (star.kind === 3 && level === 2) {
             ctx.fillStyle = s.n5;
@@ -623,6 +641,11 @@
 
     layout();
     if ('ResizeObserver' in window) new ResizeObserver(() => { layout(); }).observe(host);
+    // Words settle once their fonts and the live numbers arrive, so the clear patches are measured again then.
+    if (kind === 'surface' && 'ResizeObserver' in window) {
+      const settle = new ResizeObserver(() => { clearSky(); draw(); });
+      host.parentElement.querySelectorAll('[data-clear-sky]').forEach(words => settle.observe(words));
+    }
     if ('IntersectionObserver' in window) new IntersectionObserver(entries => { visible = entries[entries.length - 1].isIntersecting; update(); }).observe(host);
     document.addEventListener('visibilitychange', update);
     document.addEventListener('arcade:fx', update);

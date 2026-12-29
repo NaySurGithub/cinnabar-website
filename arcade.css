@@ -8,7 +8,7 @@
 :root[data-fx="off"] .scene-bloom, :root[data-fx="off"] .scene-crt { display: none; }
 
 /* The effects switch: scanlines, bloom and the moving scene. */
-.fx-toggle { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--soft); font: 400 16px/1 var(--pixel); text-transform: uppercase; -webkit-font-smoothing: none; }
+.fx-toggle { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px; border: 0; background: none; color: var(--soft); font: 400 16px/1 var(--pixel); text-transform: uppercase; -webkit-font-smoothing: none; }
 .fx-toggle:hover { background: var(--hover-wash); color: var(--ink); }
 .fx-switch { position: relative; width: 28px; height: 16px; background: var(--line-strong); clip-path: var(--step-1); }
 .fx-switch::after { content: ""; position: absolute; top: 4px; left: 4px; width: 8px; height: 8px; background: var(--quiet); }

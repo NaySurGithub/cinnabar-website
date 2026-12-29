@@ -43,6 +43,7 @@
   const message = document.getElementById("history-message");
   const summary = document.getElementById("history-summary");
   const detail = document.getElementById("history-detail");
+  const retry = document.getElementById("history-retry");
   const buttons = Array.from(document.querySelectorAll("[data-history-range]"));
   const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
   const timestamp = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -135,8 +136,9 @@
     else { clearSelection(); announce(data.points.length - 1); }
   }
 
-  /** Clears old readings when a range is empty, loading, or unavailable. */
-  function showMessage(text) {
+  /** Clears old readings when a range is empty, loading, or unavailable, and offers a retry only after a failure. */
+  function showMessage(text, failed) {
+    if (retry) retry.hidden = !failed;
     data = undefined; coordinates = undefined; selected = -1;
     plot.toggleAttribute("hidden", true); plot.replaceChildren();
     message.hidden = false; message.textContent = text;
@@ -171,12 +173,16 @@
       summary.textContent = "Peak " + number.format(peak) + " · Average " + number.format(sum / samples);
       draw();
     } catch (error) {
-      if (request === sequence) showMessage("Player history is unavailable. Trying again in a few minutes.");
+      if (request === sequence) showMessage("Player history is unavailable. Trying again in a few minutes.", true);
     } finally {
       if (request === sequence && window.CINNABAR_ACTIVITY.active()) timer = window.setTimeout(load, 300000);
     }
   }
 
+  if (retry) retry.addEventListener("click", function () {
+    showMessage("Loading player history…");
+    load();
+  });
   buttons.forEach(function (button) {
     button.addEventListener("click", function () {
       if (button.dataset.historyRange === range) return;

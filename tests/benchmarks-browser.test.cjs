@@ -120,6 +120,8 @@ test('every state is accessible, fits and keeps 48px targets at every width', {t
       if (!page) return;
       for (const width of WIDTHS) {
         await page.setViewportSize({width, height: width < 600 ? 844 : 900});
+        // Crossing 600px redraws the page, which must not close the drawers in the middle of the checks.
+        await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
         const found = await problems(page);
         if (Object.keys(found).length) wrong[`${name} ${width}`] = found;
       }

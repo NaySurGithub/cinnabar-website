@@ -1,5 +1,5 @@
-/* Cinnabar book: the phone drawer closes like a drawer, long names in tables can break, and a table that
-   scrolls sideways can be reached and scrolled from the keyboard. Chapter text is never changed. */
+/* Cinnabar book: the phone drawer closes like a drawer, long names in tables can break, and a table or code block
+   that scrolls sideways can be reached and scrolled from the keyboard. Chapter text is never changed. */
 (() => {
   'use strict';
   const anchor = document.getElementById('mdbook-sidebar-toggle-anchor');
@@ -23,6 +23,18 @@
     });
   }
 
+  // mdBook writes the drawer's state on the label, where ARIA does not allow it. The checkbox the label controls takes it.
+  const toggle = document.getElementById('mdbook-sidebar-toggle');
+  if (anchor && toggle) {
+    const move = () => {
+      if (!toggle.hasAttribute('aria-expanded')) return;
+      anchor.setAttribute('aria-expanded', toggle.getAttribute('aria-expanded'));
+      toggle.removeAttribute('aria-expanded');
+    };
+    new MutationObserver(move).observe(toggle, { attributes: true, attributeFilter: ['aria-expanded'] });
+    move();
+  }
+
   // Names such as mod_api::ACTION_FILTER_FUEL may break after "::" and "_", so a table need not be wider than a phone.
   document.querySelectorAll('.content td code').forEach(code => {
     if (code.children.length) return;
@@ -37,29 +49,30 @@
     code.replaceChildren(...nodes);
   });
 
-  /** Names a table after the heading above it. */
-  function tableName(table) {
-    for (let node = table.previousElementSibling; node; node = node.previousElementSibling) {
-      if (/^H[1-6]$/.test(node.tagName)) return `Table: ${node.textContent.trim()}`;
+  /** Names a table or code block after the heading above it. */
+  function nameOf(box) {
+    const code = box.matches('code'), kind = code ? 'Code' : 'Table';
+    for (let node = (code ? box.parentElement : box).previousElementSibling; node; node = node.previousElementSibling) {
+      if (/^H[1-6]$/.test(node.tagName)) return `${kind}: ${node.textContent.trim()}`;
     }
-    return 'Table';
+    return kind;
   }
-  /** Makes a table focusable only while it scrolls sideways, so it never adds an empty Tab stop. */
-  function reach(table) {
-    if (table.scrollWidth > table.clientWidth + 1) {
-      table.tabIndex = 0;
-      table.setAttribute('role', 'region');
-      table.setAttribute('aria-label', tableName(table));
+  /** Makes a box focusable only while it scrolls sideways, so it never adds an empty Tab stop. */
+  function reach(box) {
+    if (box.scrollWidth > box.clientWidth + 1) {
+      box.tabIndex = 0;
+      box.setAttribute('role', 'group');
+      box.setAttribute('aria-label', nameOf(box));
     } else {
-      table.removeAttribute('tabindex');
-      table.removeAttribute('role');
-      table.removeAttribute('aria-label');
+      box.removeAttribute('tabindex');
+      box.removeAttribute('role');
+      box.removeAttribute('aria-label');
     }
   }
-  const tables = Array.from(document.querySelectorAll('.table-wrapper'));
-  tables.forEach(reach);
+  const boxes = Array.from(document.querySelectorAll('.table-wrapper, .content pre > code'));
+  boxes.forEach(reach);
   if ('ResizeObserver' in window) {
     const observer = new ResizeObserver(entries => entries.forEach(entry => reach(entry.target)));
-    tables.forEach(table => observer.observe(table));
+    boxes.forEach(box => observer.observe(box));
   }
 })();

@@ -20,9 +20,13 @@ node --test tests/*.test.cjs
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
-Two JavaScript test files check layout in Chrome: the gallery, and `tests/benchmarks-browser.test.cjs`, which runs
-axe and measures targets, overflow, layout shift, focus and the first phone screen in every state of `/benchmarks/`.
-They use `google-chrome` or the browser named by `CHROME_BIN`, and are skipped without one.
+Three JavaScript test files check layout in Chrome: the gallery, `tests/benchmarks-browser.test.cjs` for every state of
+`/benchmarks/`, and `tests/site-browser.test.cjs` for every other page. The last two run axe and measure targets, overflow,
+overlapping and cut-off text, layout shift, focus and the first screen. They use `google-chrome` or the browser named by
+`CHROME_BIN`, and are skipped without one.
+
+`tests/site-pages.cjs` lists every page state the last file opens. It serves the normal build and answers its API requests from the
+preview's fictional marketplace, with made-up counts. Add a state there when a page gains a screen.
 
 `dist/` contains generated files. `source.json` pins a full client commit and
 names the release manifest, API contract, branding and modding book used by the renderer.
@@ -42,7 +46,7 @@ address at build time, and the home page's download key is a link to those platf
 so downloads work before `app.js` runs; the script then adds platform detection and the
 Nightly addresses.
 
-The landing page and book share `site-header.html.in` and `site-header.css`.
+Every page shares `site-header.html.in`, `site-footer.html.in` and `site-header.css`.
 The home and mod pages also share `arcade.css` (the scene, the effects switch, the
 warning panel and the Nightly line), and the warning's text lives once, as `WARNING`
 in `render.py`.
@@ -53,8 +57,10 @@ Sidebar chapter numbers are disabled; upstream chapter titles are preserved.
 bundled scripts, because a chapter heading with one of those ids would otherwise
 break search and code copying on that chapter. `docs-theme/cinnabar.js` closes the
 phone drawer on a tap outside it or Escape, lets long names in tables break, and makes
-a sideways-scrolling table focusable. After the build the renderer adds a skip link
-and the affiliation line to every chapter.
+a sideways-scrolling table or code block focusable. After the build the renderer adds a skip link
+and the site's footer to every chapter, drops table columns in which every cell is empty, and corrects ARIA that mdBook
+puts on elements that may not carry it. The Rust playground is off, because the examples need the client's own crate.
+A missing chapter shows `MISSING_CHAPTER` from `render.py` unless the client's book has its own `404.md`.
 
 The hourly Update client inputs workflow checks the client's `dev` branch. It
 opens a tested PR changing the pin only when one of the declared inputs changes;
@@ -144,6 +150,8 @@ remove player chat and a debug overlay. The server scoreboard in
 names are retouched out of `pvp.webp`, and the crosshair out of
 `sunset.webp` because it opens the home page. Self-hosted fonts (Archivo, Silkscreen and
 JetBrains Mono, all OFL) live in `assets/fonts/` beside their licenses and publish at `/assets/fonts/`.
+`site-header.css` also declares stand-ins from fonts most devices have, scaled to the same average width, so text does not
+reflow when the real files arrive. Measure them again if a font file changes.
 The pixel scenes on the home and mod pages are drawn at runtime by `arcade-scene.js`; no
 raster ships for them. `arcade-ui.js` runs the score line and effects switch, and
 `arcade-chart.js` redraws the player chart on a pixel grid from `history.js`'s output.

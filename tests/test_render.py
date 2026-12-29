@@ -248,7 +248,7 @@ class RenderTests(unittest.TestCase):
             self.assertEqual(copy[:4] + copy[8:12], b"RIFFWEBP")
             self.assertLess(len(copy), full / 8)
         srcset = ", ".join(f"/title-{width}.webp {width}w" for width in RENDER.TITLE_WIDTHS)
-        for route, count in (("index.html", 2), ("mod/index.html", 2)):
+        for route, count in (("index.html", 2), ("mod/index.html", 1)):
             html = (self.output / route).read_text(encoding="utf-8")
             page = Page()
             page.feed(html)
@@ -496,6 +496,41 @@ class RenderTests(unittest.TestCase):
         stale.write_text("Old chapter")
         RENDER.build(self.repository, self.output)
         self.assertFalse(stale.exists())
+
+    def test_every_page_ends_with_the_same_footer(self):
+        """Close all eight kinds of page with one footer, and give a missing chapter ways back."""
+        RENDER.build(self.repository, self.output)
+        for route in ("index.html", "mod/index.html", "mods/index.html", "benchmarks/index.html", "dashboard/index.html", "404.html",
+                      "docs/modding/index.html", "docs/modding/guides/getting-started.html"):
+            html = (self.output / route).read_text(encoding="utf-8")
+            self.assertEqual(html.count('class="site-foot"'), 1, route)
+            self.assertEqual(html.count("Not affiliated with Mojang or Microsoft.</p>"), 1, route)
+            page = Page()
+            page.feed(html)
+            links = [attrs["href"] for tag, attrs, parents in page.elements
+                     if tag == "a" and any(values.get("class") == "site-foot" for _, values in parents)]
+            self.assertEqual(links, ["/#platforms", "/mods/", "/benchmarks/", "/mod/", "/docs/modding/",
+                                     "https://github.com/" + self.config["repository"], "https://discord.gg/MeEz7BEHcM"], route)
+        missing = (self.output / "docs/modding/404.html").read_text(encoding="utf-8")
+        self.assertIn("Chapter not found", missing)
+        self.assertNotIn("This URL is invalid", missing)
+        for script in (self.output / "docs/modding").glob("*.js"):
+            self.assertNotIn("window.onunload", script.read_text(encoding="utf-8"), script.name)
+
+    def test_book_tables_drop_columns_that_hold_nothing(self):
+        """Hide a column only when no row fills it, and leave every other table as mdBook wrote it."""
+        def tidy(html):
+            """Run the renderer's own pass over one table."""
+            return re.sub(r"<table>.*?</table>", RENDER.drop_empty_columns, html, flags=re.S)
+        row = "<tr><td>{}</td><td>{}</td><td>{}</td></tr>".format
+        head = "<table><thead><tr><th>Member</th><th>Type</th><th>Description</th></tr></thead><tbody>"
+        end = "</tbody></table>"
+        self.assertEqual(tidy(head + row("width", "f32", "") + row("height", "f32", " ") + end),
+                         "<table><thead><tr><th>Member</th><th>Type</th></tr></thead><tbody>"
+                         "<tr><td>width</td><td>f32</td></tr><tr><td>height</td><td>f32</td></tr></tbody></table>")
+        for kept in (head + row("width", "f32", "") + row("height", "f32", "In pixels") + end, head + end,
+                     head + row("", "f32", "First") + end, head + "<tr><td>one</td></tr>" + end):
+            self.assertEqual(tidy(kept), kept)
 
     def test_missing_upstream_book_fails_instead_of_publishing_a_fixture(self):
         """Keep test documentation out of normal builds when the input is missing."""

@@ -41,6 +41,15 @@ WARNING = ("Cinnabar is a non-vanilla client and still in development. Its movem
            "Play on servers at your own risk.")
 # The made-up run /benchmarks/ shows until the API has a real one: `client-benchmarks demo`, then `reduce`.
 BENCHMARK_SAMPLE = HERE / "assets" / "benchmarks" / "windows-rx570.synthetic.json"
+# What the book shows for a chapter that does not exist, unless the client writes its own.
+MISSING_CHAPTER = """# Chapter not found
+
+There is no chapter at this address. It may have moved, or the link may be mistyped.
+
+- [Introduction](introduction.md) explains what a mod can do.
+- [Getting started](guides/getting-started.md) builds and runs a first mod.
+- [API index](reference/index.md) lists every function and type.
+"""
 # Each page template and where it is published.
 PAGES = (("index.html.in", "index.html"), ("mod.html.in", "mod/index.html"), ("mods.html.in", "mods/index.html"),
          ("benchmarks.html.in", "benchmarks/index.html"),
@@ -49,7 +58,7 @@ PAGES = (("index.html.in", "index.html"), ("mod.html.in", "mod/index.html"), ("m
 UNLISTED = {"404.html", "dashboard/index.html"}
 
 
-def build_book(repository, output, red, header):
+def build_book(repository, output, red, header, footer):
     """Build the pinned book with site-owned styling without changing its source."""
     book = repository / INPUTS["modding"]
     if not (book / "book.toml").is_file():
@@ -59,6 +68,9 @@ def build_book(repository, output, red, header):
     with tempfile.TemporaryDirectory() as temporary:
         staged = Path(temporary) / "book"
         shutil.copytree(book, staged)
+        missing = staged / "src" / "404.md"
+        if not missing.exists():
+            missing.write_text(MISSING_CHAPTER, encoding="utf-8")
         theme = staged / "theme"
         shutil.copytree(HERE / "docs-theme", theme, dirs_exist_ok=True)
         shutil.copyfile(repository / INPUTS["icon"], theme / "favicon.svg")
@@ -73,6 +85,8 @@ def build_book(repository, output, red, header):
             "MDBOOK_OUTPUT__HTML__DEFAULT_THEME": "navy",
             "MDBOOK_OUTPUT__HTML__PREFERRED_DARK_THEME": "navy",
             "MDBOOK_OUTPUT__HTML__NO_SECTION_LABEL": "true",
+            # The examples need the client's own crate, so the Rust playground cannot run them and is never contacted.
+            "MDBOOK_OUTPUT__HTML__PLAYGROUND__RUNNABLE": "false",
             "MDBOOK_OUTPUT__HTML__PRINT": '{"enable":false}',
             "MDBOOK_OUTPUT__HTML__SITE_URL": "/docs/modding/",
         })
@@ -81,19 +95,46 @@ def build_book(repository, output, red, header):
         subprocess.run([str(executable), "build", str(staged), "--dest-dir", str(destination)],
                        env=environment, check=True)
     label_chapter_links(destination)
-    frame_chapters(destination)
+    frame_chapters(destination, footer)
+    for script in destination.glob("book-*.js"):
+        # An unload handler only keeps browsers from restoring the page instantly on Back, and Chrome reports it as an error.
+        script.write_text(script.read_text(encoding="utf-8").replace("window.onunload = function() { };", ""), encoding="utf-8")
+    for script in destination.glob("searcher-*.js"):
+        # A span may not carry an ARIA name, and this one would hide the result's own words.
+        script.write_text(script.read_text(encoding="utf-8").replace("""'" aria-label="Search Result Teaser">'""", """'">'"""), encoding="utf-8")
 
 
-def frame_chapters(book):
-    """Give every chapter one h1, a skip link as its first Tab stop and the site's affiliation line after its navigation."""
+def drop_empty_columns(table):
+    """Remove a column whose every cell is empty, such as Description beside fields nobody has described."""
+    rows = re.findall(r"<tr>.*?</tr>", table[0], re.S)
+    cells = [re.findall(r"<t[hd]\b[^>]*>.*?</t[hd]>", row, re.S) for row in rows]
+    if len(rows) < 2 or len({len(row) for row in cells}) != 1:
+        return table[0]
+    empty = {at for at in range(1, len(cells[0]))
+             if not any(re.sub(r"<[^>]+>|\s", "", row[at]) for row in cells[1:])}
+    if not empty:
+        return table[0]
+    html = table[0]
+    for row, found in zip(rows, cells):
+        html = html.replace(row, "<tr>" + "".join(cell for at, cell in enumerate(found) if at not in empty) + "</tr>", 1)
+    return html
+
+
+def frame_chapters(book, footer):
+    """Give every chapter one h1, a skip link as its first Tab stop and the site's affiliation line and footer after its navigation."""
     skip = '<a class="skip-to-content" href="#mdbook-content">Skip to chapter</a>'
-    foot = '<p class="book-foot">Not affiliated with Mojang or Microsoft.</p>'
+    foot = footer.replace("<p>Not affiliated", '<p class="book-foot">Not affiliated')
     for page in book.rglob("*.html"):
         html = page.read_text()
         if 'id="mdbook-content"' not in html:
             continue
         # The book's name is hidden in the site's header row; the chapter title is the page's only h1.
         html = re.sub(r'<h1 class="menu-title">(.*?)</h1>', r'<div class="menu-title">\1</div>', html, flags=re.S)
+        # The sidebar control is a label for a checkbox that carries the state, and a label may not carry ARIA names or states.
+        html = re.sub(r'(<label id="mdbook-sidebar-toggle"[^>]*?) aria-label="[^"]*" aria-controls="[^"]*"', r"\1", html)
+        html = html.replace('id="mdbook-sidebar-toggle-anchor" class="hidden"',
+                            'id="mdbook-sidebar-toggle-anchor" class="hidden" aria-label="Chapters" aria-controls="mdbook-sidebar"')
+        html = re.sub(r"<table>.*?</table>", drop_empty_columns, html, flags=re.S)
         html = re.sub(r"(<body[^>]*>)", lambda match: match[1] + skip, html, count=1)
         start = html.find('<nav class="nav-wrapper"')
         end = html.find("</nav>", start) + len("</nav>") if start >= 0 else -1
@@ -197,8 +238,10 @@ def build(repository, output, marketplace_backend="http"):
     }
     output.mkdir(parents=True, exist_ok=True)
     header = (HERE / "site-header.html.in").read_text(encoding="utf-8")
+    footer = (HERE / "site-footer.html.in").read_text(encoding="utf-8").strip()
     for marker, value in replacements.items():
         header = header.replace(marker, value)
+        footer = footer.replace(marker, value)
     published = {}
     preview = marketplace_backend == "mock"
     for template, target in PAGES:
@@ -208,6 +251,7 @@ def build(repository, output, marketplace_backend="http"):
             "@@BENCHMARKS_CURRENT@@", ' aria-current="page"' if target.startswith("benchmarks/") else "").replace(
             "@@MARKETPLACE_LINK@@", marketplace_link(target.startswith("mods/")))
         page = (HERE / template).read_text(encoding="utf-8").replace("@@SITE_HEADER@@", page_header)
+        page = page.replace("@@SITE_FOOTER@@", footer)
         for marker, value in replacements.items():
             page = page.replace(marker, value)
         page = link_release_assets(page, config)
@@ -247,7 +291,7 @@ def build(repository, output, marketplace_backend="http"):
         if (HERE / "assets" / directory).is_dir():
             shutil.copytree(HERE / "assets" / directory, output / "assets" / directory, dirs_exist_ok=True)
     shutil.copyfile(SHARE_IMAGE, output / SHARE_IMAGE_PATH.lstrip("/"))
-    build_book(repository, output, red, header)
+    build_book(repository, output, red, header, footer)
     describe_book(output, config, published, preview)
     write_indexes(output, config, published, WARNING)
 
