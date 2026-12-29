@@ -13,7 +13,8 @@
   const liveMode = backend.backend === 'http';
   let session = { account: null, library: [] };
   let sessionEpoch = 0;
-  let sessionFailed = false; // The account could not be read, which is not the same as being signed out.
+  let sessionFailed = false; // The last answer about the account was an error, which is not the same as being signed out.
+  let drawing = false; // A screen is on its way, so it is not known yet whether it will fail as a whole.
   let removingLibrary = false;
   let generation = 0;
   let query = '';
@@ -141,6 +142,10 @@
     return count ? count + (count === 1 ? ' permission' : ' permissions') : 'No permissions';
   }
 
+  const isSensitive = mod => (mod.capabilities || []).some(name => M.capability(name)?.sensitive);
+  /** Mark a mod that asks for something sensitive wherever a player decides about it, not only in its list of permissions. */
+  const sensitiveTag = mod => isSensitive(mod) ? h('span', { class: 'tag sensitive' }, 'Sensitive') : null;
+
   /** Write a file size to three figures or so, keeping the exact count for anyone comparing files. */
   function sizeOf(bytes) {
     if (!Number.isFinite(bytes)) return 'Not provided';
@@ -165,7 +170,7 @@
   async function loadSession(expectedGeneration, current = () => true) {
     const response = await call('GET', '/me');
     if (!current() || (expectedGeneration !== undefined && expectedGeneration !== generation)) return { status: 0, stale: true, body: {} };
-    if (response.status !== 200) { sessionFailed = !session.account; return response; }
+    if (response.status !== 200) { sessionFailed = true; return response; }
     sessionFailed = false;
     if (session.account?.id !== response.body.account?.id) {
       sessionEpoch++;
@@ -253,13 +258,14 @@
     usernameInput.setAttribute('aria-invalid', 'true'); usernameInput.focus();
   }
 
-  /** Keep the shared site header and marketplace account/navigation consistent. */
-  function chrome(route) {
-    // Only the catalogue and the library open with the scene; every other screen leads with its own title.
-    if (['catalogue', 'library'].includes(route.view)) document.documentElement.removeAttribute('data-compact');
-    else document.documentElement.setAttribute('data-compact', route.view);
+  /**
+   * Draw the account, or what stands in for it. While the account cannot be read, signing in cannot work either, so that key is
+   * never offered then. A screen that failed as a whole has the one retry, which reads the account again as well.
+   */
+  function accountBox() {
     const box = document.getElementById('account');
     const account = session.account;
+    if (!account && sessionFailed && (drawing || app.querySelector('[role="alert"] button'))) return box.replaceChildren();
     box.replaceChildren(account ? h('div', { class: 'account-details' },
       h('span', { class: 'who small' }, account.username || button('Choose a username', openUsername, 'btn quiet', 'account:username'),
         h('small', { class: 'account-email' }, account.email),
@@ -267,10 +273,17 @@
       h('div', { class: 'account-actions' },
         button(account.xbox ? 'Xbox linked' : 'Link Xbox', openXbox, 'btn quiet', 'account:xbox'),
         button(previewMode ? 'Switch account' : 'Sign out', previewMode ? signIn : signOut, 'btn quiet', 'account')))
-      // A screen that failed as a whole has its own retry, which reads the account as well.
-      : sessionFailed && !app.querySelector('[role="alert"] button')
-        ? h('div', { class: 'account-details session-failed', role: 'alert' }, h('span', { class: 'who' }, 'Your account didn’t load.'), button('Try again', retry, 'btn quiet', 'account'))
+      : sessionFailed ? h('div', { class: 'account-details session-failed', role: 'alert' }, h('span', { class: 'who' }, 'Your account didn’t load.'), button('Try again', retry, 'btn quiet', 'account'))
         : button(previewMode ? 'Preview account' : 'Sign in with Google', signIn, 'btn quiet auth-provider', 'account'));
+  }
+
+  /** Keep the shared site header and marketplace account/navigation consistent. */
+  function chrome(route) {
+    // Only the catalogue and the library open with the scene; every other screen leads with its own title.
+    if (['catalogue', 'library'].includes(route.view)) document.documentElement.removeAttribute('data-compact');
+    else document.documentElement.setAttribute('data-compact', route.view);
+    accountBox();
+    const account = session.account;
     /** Mark the words a phone leaves out so that every tab stays on its screen. */
     const wide = words => h('span', { class: 'wide' }, words);
     const links = [['catalogue', '#/', 'Explore'], ['library', '#/library', [wide('My '), 'library ', h('span', { class: 'figure count' }, '(' + session.library.length + ')')]]];
@@ -481,8 +494,7 @@
 
   /** Show actual permissions with their client-owned descriptions. */
   function permissions(mod, grants) {
-    const sensitive = (mod.capabilities || []).some(name => M.capability(name)?.sensitive);
-    return h('ul', { class: 'perm-list' }, sensitive ? h('li', { class: 'muted' }, 'Sensitive permissions can affect combat, movement or your controls.') : null, (mod.capabilities || []).length ? mod.capabilities.map(name => {
+    return h('ul', { class: 'perm-list' }, isSensitive(mod) ? h('li', { class: 'muted' }, 'Sensitive permissions can affect combat, movement or your controls.') : null, (mod.capabilities || []).length ? mod.capabilities.map(name => {
       const cap = M.capability(name);
       return h('li', {}, h('span', { class: 'checkline' }, icon('shield'), cap ? cap.label : name, cap?.sensitive ? h('span', { class: 'tag sensitive' }, 'Sensitive') : null),
         cap ? h('span', { class: 'muted' }, cap.description) : null,
@@ -617,7 +629,7 @@
     function results() {
       let visible = M.filterMods(mods, query).filter(mod => (!libraryOnly || saved.has(mod.slug)) &&
         (selectedCategory === 'all' || C.category(mod) === selectedCategory) &&
-        (!limited || !mod.capabilities.some(name => M.capability(name)?.sensitive)));
+        (!limited || !isSensitive(mod)));
       if (order === 'name') visible = visible.slice().sort((a, b) => a.name.localeCompare(b.name));
       categoryButtons.forEach(([category, control]) => { control.className = category === selectedCategory ? 'active' : ''; control.setAttribute('aria-pressed', String(category === selectedCategory)); });
       grid.replaceChildren(...visible.map(mod => h('article', { class: 'mod-card' },
@@ -626,7 +638,7 @@
             h('span', { class: 'small muted' }, 'by ' + mod.creator_name)),
           h('p', { class: 'mod-card-summary' }, mod.summary),
           h('span', { class: 'mod-category' }, C.category(mod)),
-          h('span', { class: 'mod-access' }, accessOf(mod)),
+          h('span', { class: 'mod-access' }, accessOf(mod), sensitiveTag(mod)),
           h('span', { class: 'release-version' }, h('span', { class: 'visually-hidden' }, 'Version '), breakable(mod.version))),
         libraryOnly ? removalControl(session.library.find(item => item.slug === mod.slug), 'btn quiet library-remove') : null)));
       if (libraryOnly) {
@@ -644,7 +656,7 @@
     }
     const content = h('div', { class: 'catalog-results' },
       h('div', { class: 'catalog-count' }, libraryOnly ? h('h2', {}, 'Your library') : null, count),
-      grid, libraryOnly ? h('p', { class: 'small muted' }, 'Removing a library selection stops queued delivery. Manage installed mods in Cinnabar.') : null);
+      grid, libraryOnly ? h('p', { class: 'small muted' }, 'Mods you remove here won’t be sent to Cinnabar. To remove one you already have, open Cinnabar.') : null);
     mount(token, h('section', { class: 'catalog-layout' }, h('label', { class: 'search-wrap' }, icon('search'), search), rail, options, content)); results();
   }
 
@@ -669,7 +681,7 @@
         h('p', { class: 'small muted install-caption' }, 'Enable it in Settings → Mods.'),
         h('dl', { class: 'fact-list' }, h('div', {}, h('dt', {}, 'Version'), h('dd', {}, mod.version)),
           h('div', {}, h('dt', {}, 'License'), h('dd', {}, mod.license || 'Not provided')))),
-      h('details', { class: 'sidebox permission-disclosure' }, h('summary', {}, 'Permissions (' + (mod.capabilities || []).length + ')',
+      h('details', { class: 'sidebox permission-disclosure' }, h('summary', {}, h('span', { class: 'permission-title' }, 'Permissions (' + (mod.capabilities || []).length + ')', sensitiveTag(mod)),
         h('span', { class: 'permission-names' }, (mod.capabilities || []).map(name => M.capability(name)?.label || name).join(', ') || 'None asked for')),
         h('p', { class: 'small muted' }, 'You choose what to allow in Cinnabar.'), permissions(mod, mod.grants)));
     const report = button('Report a concern', () => reportForm(mod, content, report, () => { select('description'); report.focus(); }), 'btn quiet report-link', 'project:report');
@@ -1093,7 +1105,7 @@
       h('p', { class: 'small muted gap' }, 'No self-review. Every decision is tied to this version.'))));
     body.append(h('div', { class: 'review-layout' }, h('aside', { class: 'queue' }, queue.map(entry => h('a', {
       href: '#/staff/queue/' + entry.id, class: entry.id === id ? 'active' : '', 'data-focus-key': 'queue:' + entry.id,
-    }, modIcon(entry), h('strong', {}, entry.name + ' ' + entry.version), h('span', { class: 'tag' }, M.RUNGS[entry.reach] || 'Unknown'),
+    }, modIcon(entry), h('strong', {}, entry.name + ' ', h('span', {}, breakable(entry.version))), h('span', { class: 'tag' }, M.RUNGS[entry.reach] || 'Unknown'),
     h('p', { class: 'small muted' }, entry.creator_name), h('p', { class: 'small' }, C.releaseState(entry).label)))), review));
   }
 
@@ -1202,6 +1214,7 @@
     window.clearTimeout(refreshTimer);
     const token = ++generation;
     const route = M.parseRoute(location.hash);
+    drawing = true;
     chrome(route);
     document.title = pageTitle;
     try {
@@ -1211,7 +1224,7 @@
       else if (route.view === 'mine') await mine(token, route);
       else await staff(token, route);
     } catch (_) { mount(token, failure('The response could not be displayed. Please retry.')); }
-    if (token === generation) promptUsername();
+    if (token === generation) { drawing = false; if (sessionFailed) accountBox(); promptUsername(); }
     scheduleRefresh(token, route);
   }
 

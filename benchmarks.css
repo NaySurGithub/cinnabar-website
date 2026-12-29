@@ -331,6 +331,9 @@ code { font: 400 14px/1.5 var(--mono); }
   .headline h2 { font-size: 22px; }
   .headline-head { margin-bottom: var(--space-4); }
   .verdict { margin: 0; line-height: 1.35; }
+  /* It comes before the table in the page and stands under it here, so it waits for what follows the panel to arrive. Shown sooner,
+     it would be pushed off the screen on a slow connection. */
+  .headline:not(:has(+ *)) .about { visibility: hidden; }
   .about { order: 3; padding-block: var(--space-12); border-top: 2px solid var(--line); font-size: 14px; }
   .scores { margin-top: var(--space-8); }
   .scores tbody tr { grid-template-areas: "name speedup" "fps fps" "low median" "p99 flight"; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8) var(--space-16); }

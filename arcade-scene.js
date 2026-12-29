@@ -197,7 +197,7 @@
 
   /**
    * Picks where the moon and the crystals stand, in native pixels: their usual spots when nothing is there, else the nearest spots clear
-   * of every line of text and key in `words` and every panel in `panels`, else clear of the words alone, else nowhere.
+   * of every line of text, key and logotype in `words` and every panel in `panels`, else clear of the words alone, else nowhere.
    */
   function arrange(W, H, side, band, words, panels) {
     const narrow = W < 240, ms = narrow ? 11 : 17, halo = 8, tall = narrow ? .8 : 1.3;
@@ -577,7 +577,9 @@
       // The score line is open sky between its words, so only its dashed rule is in the way.
       const rules = [...page.querySelectorAll('.hud')].flatMap(node => { const at = node.getBoundingClientRect(), style = getComputedStyle(node), edge = top => native({ left: at.left, right: at.right, top, bottom: top, height: 0 });
         return [parseFloat(style.borderTopWidth) && edge(at.top), parseFloat(style.borderBottomWidth) && edge(at.bottom)].filter(Boolean); });
-      return { lines, panels: rules.concat([...page.querySelectorAll('.warning, .rule-title, h1 img')].map(node => native(node.getBoundingClientRect(), node.matches('img') ? .16 : 0))) };
+      // The logotype is a word drawn as a picture, with a clear edge above and below its letters.
+      for (const logo of page.querySelectorAll('h1 img')) if (shown(logo)) lines.push(native(logo.getBoundingClientRect(), .16));
+      return { lines, panels: rules.concat([...page.querySelectorAll('.warning, .rule-title')].map(node => native(node.getBoundingClientRect()))) };
     }
 
     /** Finds the words over the sky, in native pixels, so no star lands beside them and reads as a full stop or an accent. */

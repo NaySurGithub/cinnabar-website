@@ -19,7 +19,7 @@ const tall = width => ({width, height: width < 600 ? 844 : 900});
 
 test('the longest version a release can have fits every place that shows one', {timeout: PATIENCE}, async t => {
   const wrong = {};
-  await each(t, Object.keys(STATES).filter(name => name.endsWith('long-version')), async name => {
+  await each(t, Object.keys(STATES).filter(name => /long-(version|build)$/.test(name)), async name => {
     for (const touch of [true, false]) {
       const page = await open(site, name, {viewport: touch ? PHONE : DESKTOP, touch});
       for (const width of [320, 390, 768, 1024, 1201, 1280, 1440].filter(width => (width < 1080) === touch)) {
@@ -159,6 +159,48 @@ test('fonts that arrive late barely move a page at any common width', {timeout: 
   assert.deepEqual(shifts, {});
 });
 
+test('a page that arrives in pieces never moves what a phone already shows', {timeout: PATIENCE}, async t => {
+  if (!site.browser) return t.skip('Chrome unavailable for browser checks');
+  // Stops halfway through the HTML of a page, as a slow connection does, just before the element named by `cut`.
+  const slow = require('node:http').createServer(async (request, response) => {
+    const {pathname, searchParams} = new URL(request.url, 'http://site.invalid'), cut = searchParams.get('cut'), answer = await fetch(site.origin + pathname), body = Buffer.from(await answer.arrayBuffer());
+    response.writeHead(answer.status, {'content-type': answer.headers.get('content-type')});
+    if (!cut) return response.end(body);
+    const html = body.toString(), at = html.indexOf(cut, html.indexOf('<main'));
+    response.write(html.slice(0, at));
+    setTimeout(() => response.end(html.slice(at)), 500);
+  });
+  await new Promise(resolve => slow.listen(0, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${slow.address().port}`, wrong = {};
+  try {
+    await each(t, [['/benchmarks/', '<table class="scores"'], ['/', '<div class="hero-main"'], ['/', '<div class="actions"'], ['/', '<div class="warning"'], ['/mod/', '<div class="hero-side"'], ['/mod/', '<div class="warning"'], ['/404.html', '<nav ']], async ([url, cut]) => {
+      // Emulating a phone in full makes the browser hold its first paint back, which would hide the very thing this looks for.
+      const context = await site.browser.newContext({viewport: PHONE, hasTouch: true, reducedMotion: 'reduce'}), page = await context.newPage();
+      await page.addInitScript(() => { window.shift = 0; new PerformanceObserver(list => { for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.shift += entry.value; }).observe({type: 'layout-shift', buffered: true}); });
+      await page.route(address => address.origin !== origin, route => route.abort());
+      await page.goto(`${origin}${url}?cut=${encodeURIComponent(cut)}`);
+      await page.waitForTimeout(400);
+      const shift = await page.evaluate(() => window.shift);
+      if (shift >= .05) wrong[`${url} before ${cut}`] = shift;
+      await context.close();
+    });
+  } finally { slow.closeAllConnections(); slow.close(); }
+  assert.deepEqual(wrong, {});
+});
+
+test('a slow device sees the loading line stay where it is', {timeout: PATIENCE}, async t => {
+  const wrong = {};
+  await each(t, ['mods-signed-in', 'mod-detail-moderator', 'mods-review', 'dashboard-roles'].flatMap(name => [[name, true], [name, false]]), async ([name, touch]) => {
+    // Slowly enough for each half-drawn screen to reach the display, as it does on an old phone.
+    const page = await open(site, name, {viewport: touch ? PHONE : DESKTOP, touch, delay: 400, slow: 12});
+    await page.waitForTimeout(500);
+    const {shift, moved} = await page.evaluate(() => ({shift: window.shift, moved: window.shifted.join(' | ').slice(0, 160)}));
+    if (shift >= .05) wrong[`${name} ${touch ? 'phone' : 'desktop'}`] = `${shift.toFixed(3)} ${moved}`;
+    await page.done();
+  });
+  assert.deepEqual(wrong, {});
+});
+
 test('a published release never contradicts how it was checked, and sensitive permissions say so', async t => {
   await each(t, ['mod-detail-automatic', 'mod-detail-permissions'], async name => {
     const page = await open(site, name), review = await page.locator('.review-status').innerText();
@@ -252,6 +294,207 @@ test('everything in a hero stays between the page’s margins', {timeout: PATIEN
       return [...hero.querySelectorAll('.hud, .scoreline, .warning, .hero-main, .hero-grid, .split')].filter(node => { const box = node.getBoundingClientRect(); return box.width && (box.left < left - 1 || box.right > right + 1); }).map(node => `${node.className} ends at ${Math.round(node.getBoundingClientRect().right)} of ${Math.round(right)}`);
     });
     if (past.length) wrong[`${name} ${width}`] = past;
+    await page.done();
+  });
+  assert.deepEqual(wrong, {});
+});
+
+test('gallery frames in one row are equally tall', {timeout: PATIENCE}, async t => {
+  const wrong = {};
+  await each(t, [390, 768, 901, 1024, 1280, 1440, 1920], async width => {
+    const page = await open(site, 'home', {viewport: {width, height: 1000}, touch: width < 1080});
+    const boxes = await page.evaluate(async () => {
+      for (const image of document.querySelectorAll('.gallery img')) { image.loading = 'eager'; await image.decode().catch(() => {}); }
+      return Object.fromEntries([...document.querySelectorAll('.gallery .frame')].map(node => { const {height, width} = node.getBoundingClientRect(), image = node.querySelector('img').getBoundingClientRect(), own = node.getBoundingClientRect();
+        return [node.parentElement.className, {height, width, inside: image.left >= own.left + 10 && image.right <= own.right - 10 && image.top >= own.top + 10 && image.bottom <= own.bottom - 10}]; }));
+    });
+    // One column makes every frame a row of its own, and all of them the same shape.
+    const rows = width > 900 ? [['shot-forest', 'shot-pvp'], ['shot-cave', 'shot-river']] : [Object.keys(boxes)];
+    const uneven = rows.filter(row => Math.max(...row.map(name => boxes[name].height)) - Math.min(...row.map(name => boxes[name].height)) > .5).map(row => row.map(name => `${name} ${boxes[name].height.toFixed(1)}`));
+    const loose = Object.keys(boxes).filter(name => !boxes[name].inside);
+    if (uneven.length || loose.length) wrong[width] = {uneven, loose};
+    await page.done();
+  });
+  assert.deepEqual(wrong, {});
+});
+
+test('a release in the review queue stays inside its own entry', {timeout: PATIENCE}, async t => {
+  const wrong = {};
+  await each(t, [320, 390, 481, 600, 768, 901, 1024, 1201, 1440], async width => {
+    const page = await open(site, 'mods-review-long-build', {viewport: tall(width), touch: width < 1080});
+    assert.match(await page.locator('.queue').innerText(), /developmentbuild2026122900|develop/);
+    const past = await page.locator('.queue a').evaluateAll(nodes => nodes.flatMap(node => { const own = node.getBoundingClientRect(), walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT), found = [];
+      while (walker.nextNode()) { const range = document.createRange(); range.selectNodeContents(walker.currentNode); for (const line of range.getClientRects()) if (line.right > own.right - 4 || line.left < own.left) found.push(`${walker.currentNode.data.slice(0, 34)} ends at ${Math.round(line.right)} of ${Math.round(own.right)}`); }
+      return found; }));
+    if (past.length) wrong[width] = past;
+    await page.done();
+  });
+  assert.deepEqual(wrong, {});
+});
+
+test('an outage has one way back, and an account that stays down says so once the mods return', async t => {
+  if (!site.browser) return t.skip('Chrome unavailable for browser checks');
+  for (const viewport of [PHONE, DESKTOP]) {
+    const page = await open(site, 'mods-offline', {viewport, touch: viewport === PHONE}), retries = page.getByRole('button', {name: 'Try again'}), google = page.getByRole('button', {name: 'Sign in with Google'});
+    assert.equal(await retries.count(), 1, 'one retry while everything is down');
+    assert.equal(await google.count(), 0, 'signing in cannot work while the account cannot be read');
+    const api = async (status, json) => ({status, headers: {'access-control-allow-origin': site.origin, 'access-control-allow-credentials': 'true'}, json});
+    const working = await open(site, 'mods'), listing = await working.evaluate(() => fetch(window.CINNABAR_DOWNLOADS.marketplace.api_url + '/mods', {credentials: 'include'}).then(answer => answer.json()));
+    await working.done();
+    await page.route('**/v1/mods', async route => route.fulfill(await api(200, listing)));
+    await retries.click();
+    await page.waitForSelector('.mod-card');
+    assert.equal(await page.locator('.mod-card').count(), 8);
+    assert.match(await page.locator('#account').innerText(), /account didn’t load/i);
+    assert.equal(await google.count(), 0);
+    assert.equal(await retries.count(), 1, 'the account has its own retry');
+    await page.route('**/v1/me', async route => route.fulfill(await api(200, {account: null, library: [], csrf: 'x'})));
+    await retries.click();
+    await google.waitFor();
+    assert.equal(await retries.count(), 0);
+    assert.equal(await page.locator('.mod-card').count(), 8);
+    await page.done();
+  }
+});
+
+test('an empty day of player counts clears yesterday’s figures too', async t => {
+  if (!site.browser) return t.skip('Chrome unavailable for browser checks');
+  const page = await open(site, 'home'), score = name => page.locator(`[data-score="${name}"]`).innerText();
+  assert.equal(await score('peak'), '207');
+  await page.locator('[data-history-range="7d"]').click();
+  await page.waitForSelector('#history-plot:not([hidden])');
+  assert.equal(await score('peak'), '207', 'another range leaves the day’s figures alone');
+  await page.route('**/v1/presence/history**', route => route.fulfill({status: 200, headers: {'access-control-allow-origin': '*'}, json: {range: '24h', from: 1797688800000, to: 1797775200000, interval_ms: 60000, points: []}}));
+  await page.locator('[data-history-range="24h"]').click();
+  await page.getByText('No history yet').waitFor();
+  assert.deepEqual([await score('peak'), await score('average')], ['--', '--']);
+  assert.equal(await page.locator('[data-trend]').isVisible(), false);
+  assert.equal(await page.locator('#history-retry').isVisible(), false, 'an empty answer is not a failure');
+  await page.done();
+});
+
+test('the actions under a mod never cover each other', {timeout: PATIENCE}, async t => {
+  const wrong = {};
+  await each(t, [320, 390, 768, 1024, 1280, 1440], async width => {
+    const page = await open(site, 'mod-detail-moderator', {viewport: tall(width), touch: width < 1080});
+    const found = await page.locator('.project-actions > *').evaluateAll(nodes => {
+      const boxes = nodes.map(node => { node.scrollIntoView({block: 'center', behavior: 'instant'}); const box = node.getBoundingClientRect(), y = (box.top + box.bottom) / 2; return {name: node.textContent, left: box.left, right: box.right, top: box.top + scrollY, bottom: box.bottom + scrollY, reached: [box.left + 3, box.right - 3].every(x => node.contains(document.elementFromPoint(x, y)))}; });
+      return boxes.flatMap((a, at) => [...(a.reached ? [] : [a.name + ' cannot be clicked near an edge']), ...boxes.slice(at + 1).filter(b => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0).map(b => `${a.name} / ${b.name}`)]);
+    });
+    if (found.length) wrong[width] = found;
+    await page.done();
+  });
+  assert.deepEqual(wrong, {});
+});
+
+test('on phones no table in any chapter cuts a word or lets a label touch its value', {timeout: PATIENCE}, async t => {
+  if (!site.browser) return t.skip('Chrome unavailable for browser checks');
+  const fs = require('node:fs'), path = require('node:path'), book = path.join(path.resolve(process.env.CINNABAR_SITE_OUTPUT || path.join(__dirname, '../dist')), 'docs/modding');
+  const chapters = fs.readdirSync(book, {recursive: true}).filter(file => file.endsWith('.html') && /<table/.test(fs.readFileSync(path.join(book, file), 'utf8')) && !/toc\.html$/.test(file)), wrong = {};
+  let tables = 0;
+  assert.ok(chapters.length > 40);
+  await each(t, chapters, async chapter => {
+    const context = await site.browser.newContext({viewport: PHONE, hasTouch: true, isMobile: true, reducedMotion: 'reduce'}), page = await context.newPage();
+    await page.route(url => url.origin !== site.origin, route => route.abort());
+    await page.goto(`${site.origin}/docs/modding/${chapter}`);
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 390]) {
+      await page.setViewportSize({width, height: 844});
+      const {count, found} = await page.evaluate(() => {
+        const found = new Set(), all = [...document.querySelectorAll('.content main table')];
+        for (const cell of document.querySelectorAll('.content main table :is(td, th)')) {
+          const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT); let first = null;
+          while (walker.nextNode()) { const text = walker.currentNode; if (!text.data.trim()) continue;
+            // A joined name such as MouseMiddle may break between its words, but not inside one.
+            for (const {0: word, index} of text.data.matchAll(/[A-Z]?[a-z]{2,}|[A-Z]{2,}/g)) { const range = document.createRange(); range.setStart(text, index); range.setEnd(text, index + word.length); const lines = [...range.getClientRects()].filter(line => line.width > 0); if (new Set(lines.map(line => Math.round(line.top))).size > 1) found.add(`"${word}" is cut`); }
+            const range = document.createRange(); range.selectNodeContents(text); first ||= [...range.getClientRects()].find(line => line.width > 0); }
+          const label = getComputedStyle(cell, '::before');
+          if (first && label.content !== 'none' && label.content !== 'normal' && label.display !== 'none' && cell.dataset.label) {
+            // The label is drawn on the first line at the cell's left edge, so its own width says where it ends.
+            const own = cell.getBoundingClientRect(), ruler = document.createElement('span'); ruler.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:${label.font}`; ruler.textContent = cell.dataset.label; document.body.append(ruler);
+            const drawn = Math.min(ruler.getBoundingClientRect().width, parseFloat(label.width) || Infinity); ruler.remove();
+            if (first.top < own.top + 24 && first.left - (own.left + drawn) < 8) found.add(`label "${cell.dataset.label}" ends ${Math.round(first.left - own.left - drawn)}px from its value`);
+          }
+        }
+        for (const table of all) if (table.getBoundingClientRect().width > table.parentElement.clientWidth + 1 && !/auto|scroll/.test(getComputedStyle(table.parentElement).overflowX)) found.add('a table runs past its frame');
+        return {count: all.length, found: [...found]};
+      });
+      if (width === 390) tables += count;
+      if (found.length) wrong[`${chapter} ${width}`] = found;
+    }
+    await context.close();
+  });
+  assert.ok(tables >= 190, `${tables} tables`);
+  assert.deepEqual(wrong, {});
+});
+
+test('a mod that asks for a sensitive permission says so in the catalogue and beside its install key', async t => {
+  if (!site.browser) return t.skip('Chrome unavailable for browser checks');
+  const list = await open(site, 'mods');
+  const marked = await list.locator('.mod-card:has(.tag.sensitive) h3').allInnerTexts();
+  assert.deepEqual(marked.sort(), ['Freelook', 'Keystrokes', 'Party Sync']);
+  await list.done();
+  for (const [name, count] of [['mod-detail-plain', 1], ['mod-detail', 0]]) {
+    const page = await open(site, name), card = page.locator('.permission-disclosure');
+    assert.equal(await card.evaluate(node => node.open), false);
+    assert.equal(await card.locator('summary .tag.sensitive').count(), count, name);
+    if (count) assert.ok(await card.locator('summary .tag.sensitive').isVisible());
+    await page.done();
+  }
+});
+
+test('the account keeps its distance from the install panel', {timeout: PATIENCE}, async t => {
+  const wrong = {};
+  await each(t, ['mod-detail', 'mod-detail-moderator'].flatMap(name => [768, 901, 1024, 1100, 1199, 1200, 1440].map(width => [name, width])), async ([name, width]) => {
+    const page = await open(site, name, {viewport: tall(width), touch: width < 1080});
+    const gap = await page.evaluate(() => { const panel = document.querySelector('.project-sidebar').getBoundingClientRect(); return Math.min(...[...document.querySelectorAll('#account button')].map(node => node.getBoundingClientRect()).map(box => panel.top - box.bottom)); });
+    if (gap < 16) wrong[`${name} ${width}`] = gap;
+    await page.done();
+  });
+  assert.deepEqual(wrong, {});
+});
+
+test('the moon never stands behind the logotype', {timeout: PATIENCE}, async t => {
+  const wrong = {};
+  await each(t, ['home', 'official-mod'].flatMap(name => [320, 324, 328, 332, 335, 340, 344, 360, 390, 768, 1440].map(width => [name, width])), async ([name, width]) => {
+    const page = await open(site, name, {viewport: tall(width), touch: width < 1080});
+    await page.waitForTimeout(250);
+    const pale = await page.evaluate(() => {
+      const canvas = document.querySelector('canvas[data-scene="surface"]'), box = canvas.getBoundingClientRect(), unit = box.width / canvas.width, logo = document.querySelector('.hero h1 img').getBoundingClientRect();
+      const {data} = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height); let pale = 0;
+      for (let y = Math.floor((logo.top + logo.height * .16 - box.top) / unit); y < (logo.bottom - logo.height * .16 - box.top) / unit; y++) for (let x = Math.max(0, Math.floor((logo.left - box.left) / unit)); x < Math.min(canvas.width, (logo.right - box.left) / unit); x++) { const at = (y * canvas.width + x) * 4; if (data[at + 2] > 130 && data[at] > 75) pale++; }
+      return pale;
+    });
+    // A few single stars may shine through; the moon alone has more than fifty pale pixels.
+    if (pale > 24) wrong[`${name} ${width}`] = pale;
+    await page.done();
+  });
+  assert.deepEqual(wrong, {});
+});
+
+test('searching from the drawer keeps a search that is already open', async t => {
+  if (!site.browser) return t.skip('Chrome unavailable for browser checks');
+  for (const way of ['shortcut', 'key']) {
+    const page = await open(site, 'docs-guide', {viewport: PHONE, touch: true}), key = page.locator('#mdbook-search-toggle');
+    await key.click();
+    await page.keyboard.type('hud');
+    await page.locator('#mdbook-searchresults li').first().waitFor();
+    await page.locator('#mdbook-sidebar-toggle').click();
+    if (way === 'shortcut') await page.keyboard.press('/'); else await key.click();
+    assert.equal(await page.locator('#mdbook-sidebar-toggle-anchor').isChecked(), false, way);
+    assert.equal(await key.getAttribute('aria-expanded'), 'true', `${way}: the search stays open`);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'mdbook-searchbar', way);
+    assert.equal(await page.locator('#mdbook-searchbar').inputValue(), 'hud', way);
+    await page.done();
+  }
+});
+
+test('the cards to the next and previous chapter never cut a word', {timeout: PATIENCE}, async t => {
+  const wrong = {};
+  await each(t, ['docs', 'docs-guide', 'docs-reference', 'docs-tables'].flatMap(name => [320, 340, 360, 361, 390].map(width => [name, width])), async ([name, width]) => {
+    const page = await open(site, name, {viewport: tall(width), touch: true});
+    const cut = await page.locator('.nav-wrapper .chapter-name').evaluateAll(nodes => nodes.flatMap(node => [...node.firstChild.data.matchAll(/\S+/g)].filter(({0: word, index}) => { const range = document.createRange(); range.setStart(node.firstChild, index); range.setEnd(node.firstChild, index + word.length); return new Set([...range.getClientRects()].map(line => Math.round(line.top))).size > 1; }).map(([word]) => word)));
+    if (cut.length) wrong[`${name} ${width}`] = cut;
     await page.done();
   });
   assert.deepEqual(wrong, {});

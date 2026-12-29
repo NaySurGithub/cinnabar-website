@@ -1,5 +1,4 @@
-/* Cinnabar book: the phone drawer behaves like a drawer and makes way for search, long names in tables can break, and a table or code block
-   that scrolls sideways can be reached and scrolled from the keyboard. Chapter text is never changed. */
+/* Cinnabar book: the phone drawer behaves like a drawer and makes way for search, and a table or code block that scrolls sideways can be reached and scrolled from the keyboard. Chapter text is never changed. */
 (() => {
   'use strict';
   const anchor = document.getElementById('mdbook-sidebar-toggle-anchor');
@@ -42,6 +41,12 @@
       closeDrawer();
       anchor.focus();
     }
+    const searching = () => searchKey?.getAttribute('aria-expanded') === 'true';
+    /** Leaves the drawer for the search field that is open under it. */
+    function resume() {
+      closeDrawer();
+      document.getElementById('mdbook-searchbar').focus();
+    }
     anchor.addEventListener('change', sync);
     drawer.addEventListener('change', sync);
     sync();
@@ -56,7 +61,7 @@
       if (event.key === 'Escape') { event.stopImmediatePropagation(); dismiss(); return; }
       // These keys open mdBook's search, except while its own checkbox has focus, as it does here. So the search key is pressed for them.
       if (searchKey && (event.key === '/' || event.key === 's') && !event.ctrlKey && !event.metaKey && !event.altKey) {
-        event.preventDefault(); event.stopImmediatePropagation(); searchKey.click(); return;
+        event.preventDefault(); event.stopImmediatePropagation(); if (searching()) resume(); else searchKey.click(); return;
       }
       if (event.key !== 'Tab') return;
       const links = [...sidebar.querySelectorAll('a')].filter(link => link.getClientRects().length), last = links[links.length - 1];
@@ -68,7 +73,11 @@
       (event.shiftKey ? last : leaving ? anchor : links[0]).focus();
     }, true);
     // The drawer has to be gone before mdBook opens its search, or the field it reaches for is still inert.
-    searchKey?.addEventListener('click', () => { if (open()) closeDrawer(); }, true);
+    // A search that is already open under the drawer comes back as it was, instead of closing with it.
+    searchKey?.addEventListener('click', event => {
+      if (!open()) return;
+      if (searching()) { event.preventDefault(); event.stopImmediatePropagation(); resume(); } else closeDrawer();
+    }, true);
     // mdBook only selects the field's text, which not every browser treats as focusing it.
     if (searchKey) new MutationObserver(() => {
       if (searchKey.getAttribute('aria-expanded') === 'true') document.getElementById('mdbook-searchbar').focus();
@@ -86,20 +95,6 @@
     new MutationObserver(move).observe(toggle, { attributes: true, attributeFilter: ['aria-expanded'] });
     move();
   }
-
-  // Names such as mod_api::ACTION_FILTER_FUEL and paths may break after "::", "_" and "/", so a table need not be wider than a phone.
-  document.querySelectorAll('.content td code').forEach(code => {
-    if (code.children.length) return;
-    const pieces = code.textContent.split(/(::|_|\/)/);
-    if (pieces.length < 3) return;
-    const nodes = [];
-    pieces.forEach((piece, index) => {
-      if (!piece) return;
-      nodes.push(piece);
-      if (index % 2 && index < pieces.length - 1) nodes.push(document.createElement('wbr'));
-    });
-    code.replaceChildren(...nodes);
-  });
 
   /** Names a table or code block after the heading above it. */
   function nameOf(box) {

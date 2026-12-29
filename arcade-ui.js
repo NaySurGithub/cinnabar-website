@@ -74,7 +74,7 @@
     const source = document.getElementById(id);
     if (!source) return;
     const run = () => read(source);
-    new MutationObserver(run).observe(source, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['data-failed'] });
+    new MutationObserver(run).observe(source, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['data-state'] });
     run();
   }
   follow('online-count', node => score('online', firstToken(node.textContent)));
@@ -82,9 +82,10 @@
   // The summary follows the chart's range; the score line keeps the 24-hour figures only.
   const day = document.querySelector('[data-history-range="24h"]');
   follow('history-summary', node => {
-    // After a failure nobody knows how old the last figures are, so they go, and the trend that compares with them goes too.
-    if (node.dataset.failed === 'true') { score('peak', ''); score('average', ''); return; }
+    // After a failure, or a day without any counts, the last figures describe nothing any more, so they go, and the trend with them.
+    if (node.dataset.state === 'failed') { score('peak', ''); score('average', ''); return; }
     if (day && day.getAttribute('aria-pressed') !== 'true') return;
+    if (node.dataset.state === 'empty') { score('peak', ''); score('average', ''); return; }
     const parts = node.textContent.split('·').map(part => part.replace(/^[^\d]*/, '').trim());
     if (!node.textContent.trim()) return;
     score('peak', parts[0] || '');

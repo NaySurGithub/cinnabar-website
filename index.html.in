@@ -131,14 +131,15 @@
     .gallery, .gallery-featured { display: grid; gap: 24px; }
     .gallery { padding-top: 96px; }
     /* Every frame is the shape of the opening capture. A wider capture is shown whole, with a mat above and below it. */
-    .frame { display: grid; align-content: center; aspect-ratio: 2356 / 1434; padding: 2px; border: 10px solid; border-image: var(--frame) 10 fill / 10px stretch; }
-    .frame img { width: 100%; background: var(--raise); }
+    .frame { position: relative; box-sizing: content-box; aspect-ratio: 2356 / 1434; border: 10px solid; border-image: var(--frame) 10 fill / 10px stretch; }
+    /* Out of the flow, so a capture a pixel taller than its frame cannot stretch it and set one frame of a row off from the next. */
+    .frame img { position: absolute; inset: 0; width: auto; max-width: calc(100% - 4px); height: auto; max-height: calc(100% - 4px); margin: auto; background: var(--raise); }
     @media (min-width: 901px) {
       .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 32px; }
       .gallery > h2 { grid-column: 1 / -1; margin-bottom: 8px; }
       .gallery-featured { grid-column: 1 / -1; grid-template-columns: 65% minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
       .shot-sunset { grid-row: span 2; }
-      :is(.shot-forest, .shot-pvp) .frame { height: 100%; aspect-ratio: auto; }
+      :is(.shot-forest, .shot-pvp) .frame { box-sizing: border-box; height: 100%; aspect-ratio: auto; }
     }
 
     /* ---------- Continue: a chamber under the world, lit by its own ore ---------- */
@@ -227,6 +228,8 @@
     @media (max-width: 640px) {
       /* The warning must be on the first screen, so the live numbers follow it here. */
       .hero { grid-template-rows: auto auto 1fr; }
+      /* They come first in the page, so they wait until the warning above them has arrived instead of being pushed down by it. */
+      .hero:not(:has(> .warning)) .hud { visibility: hidden; }
       .hud { order: 3; align-self: start; margin-top: 24px; border-bottom: 0; border-top: 2px dashed var(--hud-rule); }
       .hud { flex-direction: column; align-items: stretch; gap: 4px; padding-top: 12px; }
       .scoreline { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 14px 16px; }

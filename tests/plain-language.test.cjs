@@ -13,6 +13,26 @@ test('every permission is described in words a player knows', () => {
   assert.deepEqual(wrong, []);
 });
 
+test('a permission says everything it allows, alone and beside another', () => {
+  const says = name => M.capability(name).description, attack = M.capability('interaction').label, terrain = M.capability('terrain').label;
+  // gameplay.break-blocks takes both permissions and skips mining time, reach and anything in the way.
+  assert.doesNotMatch(says('terrain'), /can’t change/);
+  assert.ok(says('terrain').includes(attack) && /break blocks/.test(says('terrain')), says('terrain'));
+  assert.ok(says('interaction').includes(terrain) && /break blocks/.test(says('interaction')), says('interaction'));
+  // item-use.pulse-use works only while the button is held, and item cooldowns still apply.
+  assert.match(says('item_use'), /while you hold/);
+  assert.match(says('item_use'), /recharge/);
+  // gameplay.read-relayed-position comes with this permission.
+  assert.match(says('packet_delay'), /where the server last saw you/);
+});
+
+test('pages never speak of what the service does behind them', () => {
+  const files = ['marketplace.js', 'marketplace-content.js', 'marketplace-core.js', 'dashboard.js', 'mods.html.in', 'dashboard.html.in', 'index.html.in', 'mod.html.in'];
+  const jargon = /queued delivery|library selection|\bpayload\b|\bbackend\b(?!\s*[.=!?),;:])|\bendpoint\b/i;
+  const spoken = file => fs.readFileSync(path.join(root, file), 'utf8').split('\n').filter(line => !/^\s*(\/\/|\/?\*)/.test(line)).flatMap(line => line.match(/'(?:[^'\\]|\\.)*'|>[^<>{}]+</g) || []);
+  assert.deepEqual(files.flatMap(file => spoken(file).filter(text => / /.test(text) && jargon.test(text)).map(text => file + ': ' + text)), []);
+});
+
 test('a requested change looks different from a release that is waiting', () => {
   const waiting = C.releaseState({status: 'submitted'}), changes = C.releaseState({status: 'changes'}), failed = C.releaseState({status: 'rejected'});
   assert.equal(new Set([waiting.tone, changes.tone, failed.tone]).size, 3);

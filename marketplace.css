@@ -120,7 +120,8 @@ main:has(.editor) ~ .feedback { position: static; }
 @media (scripting: enabled) {
   body:has(#app > .empty[role=status]) .site-foot { display: none; }
   body:has(#app > .empty[role=status]) #app { visibility: hidden; }
-  #app > .empty[role=status] { visibility: visible; }
+  /* It keeps to one place on the screen, because the account and the tabs grow above it while it is shown. */
+  #app > .empty[role=status] { position: fixed; inset: 45% 0 auto; padding: 0; visibility: visible; }
 }
 /* The shared reduced-motion rule gives everything a very short transition, which would uncover the screen one level per frame. */
 #app, #app * { transition: none !important; }
@@ -158,6 +159,10 @@ main:has(.editor) ~ .feedback { position: static; }
   :root[data-compact] .feedback { justify-self: center; }
 }
 
+@media (min-width: 901px) and (max-width: 1199px) {
+  /* The account stands right above the install panel here, so the row they share is deeper. */
+  :root[data-compact=mod] .back { margin-bottom: var(--space-24); }
+}
 @media (max-width: 1199px) {
   /* On a mod's page the account shares the line that leads back to the catalogue, which it leaves half empty. */
   :root[data-compact=mod] .shell { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; }
@@ -197,7 +202,7 @@ main:has(.editor) ~ .feedback { position: static; }
 .mod-card > p { margin-top: var(--space-4); color: var(--soft); font-size: 15px; }
 .mod-card > .btn { margin-top: var(--space-8); }
 /* Fixed end columns, so the summaries, tags and versions line up from row to row. */
-.mod-result { display: grid; grid-template-columns: 48px minmax(160px, .8fr) minmax(0, 1.5fr) 92px 104px 96px; align-items: center; gap: var(--space-4) 20px; }
+.mod-result { display: grid; grid-template-columns: 48px minmax(160px, .8fr) minmax(0, 1.5fr) 92px 112px 96px; align-items: center; gap: var(--space-4) 20px; }
 .mod-card-title { min-width: 0; }
 .mod-card-title h3 a { text-decoration: none; }
 /* The title's link covers its card. */
@@ -207,7 +212,7 @@ main:has(.editor) ~ .feedback { position: static; }
 .mod-card :is(.btn, button) { position: relative; z-index: 1; }
 .mod-card-summary { color: var(--soft); font-size: 15px; line-height: 1.45; }
 .mod-access, .release-version { color: var(--quiet); font-size: 14px; line-height: 1.4; }
-.mod-access { white-space: nowrap; }
+.mod-access { display: grid; justify-items: start; gap: var(--space-4); white-space: nowrap; }
 /* A version can be 32 characters long. It breaks at its dashes first, and never leaves its column. */
 .release-version { min-width: 0; max-width: 96px; text-align: right; overflow-wrap: anywhere; }
 .mod-category { justify-self: start; }
@@ -235,7 +240,8 @@ main:has(.editor) ~ .feedback { position: static; }
 .project-content { grid-area: content; min-width: 0; max-width: 840px; }
 .project-sidebar { grid-area: aside; align-content: start; }
 .project-actions { grid-area: actions; display: flex; flex-wrap: wrap; align-self: start; gap: var(--space-8); margin-top: var(--space-24); padding-top: var(--space-8); border-top: 2px solid var(--line); }
-.project-actions .report-link { margin-left: calc(-1 * var(--space-16)); }
+/* Alone, the report key starts its words on the page's edge. Beside another key it keeps its own room. */
+.project-actions .report-link:first-child { margin-left: calc(-1 * var(--space-16)); }
 /* While the only action is away, its rule goes too. */
 .project-actions:not(:has(> :not([hidden]))) { display: none; }
 .permission-disclosure { padding-block: var(--space-4); }
@@ -249,6 +255,7 @@ main:has(.editor) ~ .feedback { position: static; }
 .permission-disclosure summary::-webkit-details-marker { display: none; }
 .permission-disclosure summary::before { content: ""; position: absolute; left: var(--space-4); top: 50%; width: 6px; height: 10px; margin-top: -5px; background: var(--red-line); clip-path: var(--cursor); }
 .permission-disclosure[open] summary::before { transform: rotate(90deg); }
+.permission-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-12); }
 .permission-names { color: var(--soft); font-size: 14px; font-weight: 400; line-height: 1.45; }
 .permission-disclosure[open] .permission-names { display: none; }
 .perm-list { display: grid; gap: var(--space-12); margin: var(--space-12) 0 0; padding: 0; list-style: none; font-size: 15px; }
@@ -326,7 +333,7 @@ main:has(.editor) ~ .feedback { position: static; }
 .review-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: var(--space-40); min-width: 0; }
 .review-layout > div { min-width: 0; }
 .queue { align-self: start; }
-.queue a { position: relative; display: block; padding: var(--space-12) var(--space-12) var(--space-12) var(--space-24); border-bottom: 2px solid var(--line); color: var(--soft); text-decoration: none; }
+.queue a { min-width: 0; overflow-wrap: anywhere; position: relative; display: block; padding: var(--space-12) var(--space-12) var(--space-12) var(--space-24); border-bottom: 2px solid var(--line); color: var(--soft); text-decoration: none; }
 .queue a:last-child { border-bottom: 0; }
 .queue a:is(:hover, .active) { background: var(--raise-2); }
 .queue a:focus-visible { outline-offset: -2px; }
@@ -420,7 +427,8 @@ dialog .field { margin-bottom: var(--space-8); }
   .release-version { grid-area: 1 / 5; padding-top: 2px; }
   .mod-card-summary { grid-area: 2 / 2 / auto / 6; }
   .mod-category { grid-area: 3 / 2; min-height: 0; padding: 0; border: 0; color: var(--soft); font-size: 14px; line-height: 1.4; }
-  .mod-access { grid-area: 3 / 3 / auto / 6; }
+  .mod-access { grid-area: 3 / 3 / auto / 6; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-12); }
+  .mod-category, .mod-access { min-height: 28px; align-items: center; }
   .editor-layout { grid-template-columns: 180px minmax(0, 1fr); gap: var(--space-32); }
   .editor-aside { grid-column: 2; }
   .review-columns { grid-template-columns: minmax(0, 1fr) 280px; }
@@ -519,11 +527,14 @@ dialog .field { margin-bottom: var(--space-8); }
   :root[data-compact=mod] .market-heading .account:has(.auth-provider) { grid-area: auto; margin-top: 0; }
   :root[data-compact=mod] .auth-provider { padding-inline: var(--space-4); }
 }
+@media (max-width: 480px) {
+  /* One entry to a line, so a name, its version and its tag read across instead of down. */
+  .queue { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 380px) {
   .tabs { --pad: var(--space-8); }
   .tabs .publish-link:not(.cta) { margin-left: 0; }
   .back { padding-right: 0; }
-  .queue { grid-template-columns: minmax(0, 1fr); }
   .steps .num { display: none; }
   .steps button:not(.cta) { padding-inline: var(--space-8); }
 }

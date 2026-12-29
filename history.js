@@ -134,11 +134,15 @@
     else { clearSelection(); announce(data.points.length - 1); }
   }
 
-  /** Clears old readings when a range is empty, loading, or unavailable, and offers a retry only after a failure. */
-  function showMessage(text, failed) {
-    if (retry) retry.hidden = !failed;
-    // Whoever repeats these figures elsewhere has to know that they are gone and not only being refreshed.
-    if (summary.dataset) summary.dataset.failed = failed ? "true" : "";
+  /** Marks the summary as "loading", "empty", "failed" or "populated", for whoever repeats its figures elsewhere. */
+  function mark(state) {
+    if (summary.dataset) summary.dataset.state = state;
+  }
+
+  /** Clears old readings when a range is loading, empty or failed, and offers a retry only after a failure. */
+  function showMessage(text, state) {
+    if (retry) retry.hidden = state !== "failed";
+    mark(state);
     data = undefined; coordinates = undefined; selected = -1;
     plot.toggleAttribute("hidden", true); plot.replaceChildren();
     message.hidden = false; message.textContent = text;
@@ -162,11 +166,11 @@
       if (request !== sequence) return;
       if (!validHistory(result, range)) throw new Error("Invalid history");
       if (!result.points.length) {
-        showMessage("No history yet. Player counts will appear as samples are collected.");
+        showMessage("No history yet. Player counts will appear as samples are collected.", "empty");
         return;
       }
       data = result;
-      if (summary.dataset) summary.dataset.failed = "";
+      mark("populated");
       selected = -1;
       message.hidden = true; plot.toggleAttribute("hidden", false);
       let sum = 0, samples = 0, peak = 0;
@@ -174,14 +178,14 @@
       summary.textContent = "Peak " + number.format(peak) + " · Average " + number.format(sum / samples);
       draw();
     } catch (error) {
-      if (request === sequence) showMessage("Player history is unavailable. Trying again in a few minutes.", true);
+      if (request === sequence) showMessage("Player history is unavailable. Trying again in a few minutes.", "failed");
     } finally {
       if (request === sequence && window.CINNABAR_ACTIVITY.active()) timer = window.setTimeout(load, 300000);
     }
   }
 
   if (retry) retry.addEventListener("click", function () {
-    showMessage("Loading player history…");
+    showMessage("Loading player history…", "loading");
     load();
   });
   buttons.forEach(function (button) {
@@ -189,7 +193,7 @@
       if (button.dataset.historyRange === range) return;
       range = button.dataset.historyRange;
       buttons.forEach(function (item) { item.setAttribute("aria-pressed", String(item === button)); });
-      showMessage("Loading player history…");
+      showMessage("Loading player history…", "loading");
       load();
     });
   });

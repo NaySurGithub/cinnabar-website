@@ -121,6 +121,8 @@
       .hero { display: flex; flex-direction: column; padding-bottom: 168px; }
       /* The effects switch follows the pitch and the warning, so the download leads the first screen. */
       .hero-bar { order: 2; margin-top: 8px; }
+      /* It comes first in the page, so it waits until what stands above it has arrived. */
+      .hero:not(:has(.warning)) .hero-bar { visibility: hidden; }
       .hero-grid { gap: 20px; margin-top: 8px; }
       .split { margin-top: 20px; }
       .download-note { justify-content: space-between; column-gap: 8px; padding-inline: 8px; }

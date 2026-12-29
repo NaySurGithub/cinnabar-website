@@ -39,7 +39,7 @@ function history(range) {
 }
 
 /** The site's API as one visitor sees it. `as` signs a fictional account in; `down` lists paths that answer `status`, or nothing at all. */
-async function createApi({as, down, status, benchmarks, library = [], change = {}}) {
+async function createApi({as, down, status, benchmarks, library = [], change = {}, unseen = false}) {
   const saved = new Map(), storage = {getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value), removeItem: key => saved.delete(key)};
   let clock = NOW;
   const mock = createMockApi(storage, () => clock);
@@ -61,7 +61,7 @@ async function createApi({as, down, status, benchmarks, library = [], change = {
     if (route === '/presence/count') return {status: 200, body: {online: 142}};
     if (route === '/users/count') return {status: 200, body: {unique: 12846}};
     if (route === '/downloads/count') return {status: 200, body: {downloads: 48210}};
-    if (route === '/presence/history') return {status: 200, body: history(searchParams.get('range'))};
+    if (route === '/presence/history') { const seen = history(searchParams.get('range')); return {status: 200, body: unseen ? {...seen, points: []} : seen}; }
     if (route === '/benchmarks') return {status: 200, body: benchmarks || {updatedAt: null, runs: [], rigs: []}};
     const picture = PICTURES[route.split('/media/')[1]];
     if (picture) return {status: 200, file: path.join(output, picture)};
@@ -73,6 +73,8 @@ async function createApi({as, down, status, benchmarks, library = [], change = {
 const click = (selector, text) => page => page.locator(selector, text ? {hasText: text} : {}).first().click();
 /** The longest version the API accepts: 32 characters. */
 const LONG = {version: '1.21.100-release-candidate.3.rc1'};
+/** One as long, with nothing to break at. */
+const BUILD = {version: '1.0.0-developmentbuild2026122900'};
 const MARKET = '#app > :not([role="status"])';
 /**
  * Every state: where it lives, how the API answers, what to do once it is drawn and what to wait for. `main` marks the ones
@@ -82,6 +84,7 @@ const MARKET = '#app > :not([role="status"])';
 const STATES = {
   home: {url: '/', ready: '#history-plot:not([hidden])', main: true, first: '#download'},
   'home-offline': {url: '/', api: {down: /./}, ready: '#history-message:not([hidden]):not(:text("Loading"))', first: '#download'},
+  'home-no-history': {url: '/', api: {unseen: true}, ready: '#history-message:not([hidden]):not(:text("Loading"))', first: '#download'},
   'home-channel-menu': {url: '/', act: click('#channel-toggle'), ready: '#channel-menu:not([hidden])', scope: '#channel-menu'},
   'home-install': {url: '/', act: click('#download'), ready: 'dialog[open]', scope: 'dialog[open]'},
   'official-mod': {url: '/mod/', ready: '#download', main: true, first: '#download'},
@@ -99,6 +102,7 @@ const STATES = {
   'mod-detail-versions': {url: '/mods/#/mod/coords-hud', act: click('.tabs button', 'Versions'), ready: '.detail-layout table'},
   'mod-detail-permissions': {url: '/mods/#/mod/party-sync', act: click('.tabs button', 'Permissions'), ready: '.detail-layout .facts'},
   'mod-detail-long-version': {url: '/mods/#/mod/coords-hud', api: {change: LONG}, act: click('.tabs button', 'Versions'), ready: '.detail-layout table'},
+  'mod-detail-moderator': {url: '/mods/#/mod/keystrokes', api: {as: 'PixelWarden'}, ready: '[data-focus-key="project:remove"]', first: '.cta.full'},
   'mod-detail-automatic': {url: '/mods/#/mod/coords-hud', api: {change: {publication: 'automatic'}}, act: click('.tabs button', 'Permissions'), ready: '.detail-layout .facts'},
   'mod-missing': {url: '/mods/#/mod/no-such-mod', ready: '#app section.empty', main: true, first: '#app section.empty :is(a, button)'},
   'mod-error': {url: '/mods/#/mod/coords-hud', api: {down: /^\/mods\//, status: 503}, ready: '[role="alert"] button', first: '[role="alert"] button'},
@@ -109,6 +113,7 @@ const STATES = {
   'mods-projects': {url: '/mods/#/mine', api: {as: 'BlockSmith42'}, ready: '.release-detail'},
   'mods-review': {url: '/mods/#/staff/queue', api: {as: 'PixelWarden'}, ready: '.verdict'},
   'mods-review-long-version': {url: '/mods/#/staff/queue', api: {as: 'PixelWarden', change: LONG}, ready: '.verdict'},
+  'mods-review-long-build': {url: '/mods/#/staff/queue', api: {as: 'PixelWarden', change: BUILD}, ready: '.verdict'},
   'mods-reports': {url: '/mods/#/staff/reports', api: {as: 'PixelWarden'}, ready: 'article.sidebox'},
   'mods-people': {url: '/mods/#/staff/people', api: {as: 'RedstoneRook'}, ready: '#staff-reason'},
   'mods-audit': {url: '/mods/#/staff/audit', api: {as: 'RedstoneRook'}, ready: '#app table'},
@@ -149,12 +154,13 @@ async function start() {
   return {browser, origin: `http://127.0.0.1:${server.address().port}`, stop: async () => { if (browser) await browser.close(); server.close(); }};
 }
 
-/** Opens one state. `touch` makes the browser a phone, and `delay` and `fonts` hold every API answer or font back for that many milliseconds. */
-async function open({browser, origin}, name, {viewport = DESKTOP, touch = false, scale = 1, motion = 'reduce', delay = 0, fonts = 0, act = true} = {}) {
+/** Opens one state. `touch` makes the browser a phone, and `delay` and `fonts` hold every API answer or font back for that many milliseconds, and `slow` divides the processor's speed. */
+async function open({browser, origin}, name, {viewport = DESKTOP, touch = false, scale = 1, motion = 'reduce', delay = 0, fonts = 0, slow = 1, act = true} = {}) {
   const state = STATES[name], api = await createApi(state.api || {});
   const context = await browser.newContext({viewport, hasTouch: touch, isMobile: touch, deviceScaleFactor: scale, reducedMotion: motion, locale: 'en-US', timezoneId: 'UTC',
     userAgent: touch ? 'Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 Chrome/150.0.0.0 Mobile Safari/537.36' : 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/150.0.0.0 Safari/537.36'});
   const page = await context.newPage(), errors = [];
+  if (slow > 1) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', {rate: slow});
   page.setDefaultTimeout(15000);
   page.on('pageerror', error => errors.push('uncaught: ' + error.message));
   // The browser logs a line of its own for each answer a failing state withholds.

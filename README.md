@@ -57,9 +57,10 @@ Sidebar chapter numbers are disabled; upstream chapter titles are preserved.
 `docs-theme/head.hbs` declares `exports`, `module` and `define` before the book's
 bundled scripts, because a chapter heading with one of those ids would otherwise
 break search and code copying on that chapter. `docs-theme/cinnabar.js` keeps focus inside
-the phone drawer, closes it on a tap outside it, Escape or a search, lets long names in tables break, and makes
+the phone drawer, closes it on a tap outside it, Escape or a search, and makes
 a sideways-scrolling table or code block focusable. After the build the renderer adds a skip link
-and the site's footer to every chapter, drops table columns in which every cell is empty, labels the cells of wider tables so phones can stack them, and corrects ARIA that mdBook
+and the site's footer to every chapter, drops table columns in which every cell is empty, marks where long names in
+tables may break, labels the cells of wide or crowded tables so phones can stack them, and corrects ARIA that mdBook
 puts on elements that may not carry it. The Rust playground is off, because the examples need the client's own crate.
 A missing chapter shows `MISSING_CHAPTER` from `render.py` unless the client's book has its own `404.md`.
 

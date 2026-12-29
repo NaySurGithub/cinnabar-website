@@ -479,7 +479,7 @@ The keys are tactile and arcade-literal. They press down by 2px, step through st
 A Box-framed menu (340px) under the split key, with arrow-key and Escape support kept from the existing script. Each row is Silkscreen 16px caps with an Archivo 14px hint below. A pixel socket on the left shows a lit Red Line pixel for the chosen channel. Hovered and focused rows take Raise 2, and focus draws an inset 2px Red Line outline. Home and End jump to the first and last row. Choosing a row only selects the channel: the menu closes, focus returns to the mode key, and the download key stays the one control that downloads. The menu also closes when focus leaves the split key.
 
 ### Chips / Tags
-Tags have square corners, a 2px Line Control border and Archivo 600 13px Soft text. A state tag adds a 10px mark of its own shape: a tick for good, three dots for waiting, an exclamation mark on Raise 2 with an Ink edge for changes requested, and a cross for an error. Errors and the Sensitive permission tag, marked with a warning triangle, take a Red Line edge.
+Tags have square corners, a 2px Line Control border and Archivo 600 13px Soft text. A state tag adds a 10px mark of its own shape: a tick for good, three dots for waiting, an exclamation mark on Raise 2 with an Ink edge for changes requested, and a cross for an error. Errors and the Sensitive permission tag, marked with a warning triangle, take a Red Line edge. The Sensitive tag stands on a mod's row in the catalogue, on its closed permissions card and beside each such permission.
 
 ### Cards / Containers
 - **Corner Style:** stepped, via the frames in Shapes. Radius is 0.
@@ -546,7 +546,7 @@ An Operate surface with no scene, effects or logotype. One Cabinet Frame holds t
 Any missing address outside the book gets the home page's world as one still frame, with a ruled pixel title, one sentence, an Ink Key back to Home and Pixel Box Keys to Official Mod and Docs. A missing chapter and a missing mod each say what is missing and link to where the rest are.
 
 ### Tables on Phones
-Up to 700px, each row of a marketplace or dashboard table becomes a block that names every value, and empty values are left out. The book does the same up to 600px for tables of three or more columns. The table keeps its roles for screen readers.
+Up to 700px, each row of a marketplace or dashboard table becomes a block that names every value, and empty values are left out. The book does the same up to 600px for tables of three or more columns, with one label column as wide as its longest label, and for two columns that would be crowded, which keep their heading instead of labels. The table keeps its roles for screen readers.
 
 ### Effects Switch
 A 28×16 stepped track in Line Strong with an 8px Quiet knob reads EFFECTS ON or OFF in Silkscreen caps. When on, the track turns Red Press and the knob moves right in Ink. It sets `aria-pressed`.

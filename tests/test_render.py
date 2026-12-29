@@ -532,6 +532,25 @@ class RenderTests(unittest.TestCase):
                      head + row("", "f32", "First") + end, head + "<tr><td>one</td></tr>" + end):
             self.assertEqual(tidy(kept), kept)
 
+    def test_book_tables_are_prepared_for_phones(self):
+        """Stack wide and crowded tables with their labels, leave short pairs alone, and break names only at their separators."""
+        def table(names, *rows):
+            """Write a table the way mdBook does."""
+            head = "".join(f"<th>{name}</th>" for name in names)
+            body = "".join("<tr>" + "".join(f"<td>{cell}</td>" for cell in row) + "</tr>" for row in rows)
+            return f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
+        short = table(("Member", "Type"), ("<code>width</code>", "<code>f32</code>"))
+        self.assertEqual(RENDER.stack_table(short), short)
+        crowded = RENDER.stack_table(table(("Field", "Meaning"), ("<code>held</code>", "Whether the key was down when this frame began, in seconds")))
+        self.assertIn('<table class="stack pair" role="table">', crowded)
+        wide = RENDER.stack_table(table(("Grant", "Label", "Admits"), ("<code>hud</code>", "HUD", "")))
+        self.assertIn('<td role="cell" data-label="Label"><div class="value">HUD</div></td><td role="cell" data-label="Admits"></td>', wide)
+        named = RENDER.break_names(table(("Name", "Type"), ("<code>mod_api::MAX/readFrame.now</code>", "<code>list&lt;u8&gt;</code> and prose_here")))
+        self.assertIn("<code>mod_<wbr>api::<wbr>MAX/<wbr>read<wbr>Frame.<wbr>now</code>", named)
+        self.assertIn("<code>list&lt;<wbr>u8&gt;</code> and prose_here", named)
+        plain = RENDER.break_names(table(("Name", "Note"), ("a", 'Up to MAX_CONTROL_KEYS, see <a href="controls_and_bindings.html">it</a>')))
+        self.assertIn('Up to MAX_<wbr>CONTROL_<wbr>KEYS, see <a href="controls_and_bindings.html">it</a>', plain)
+
     def test_missing_upstream_book_fails_instead_of_publishing_a_fixture(self):
         """Keep test documentation out of normal builds when the input is missing."""
         shutil.rmtree(self.repository / RENDER.INPUTS["modding"])

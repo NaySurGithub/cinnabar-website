@@ -2,7 +2,7 @@
 """Render the standalone site using Cinnabar's original artwork and release filenames."""
 
 import argparse
-from html import escape
+from html import escape, unescape
 import json
 import os
 import re
@@ -44,16 +44,16 @@ BENCHMARK_SAMPLE = HERE / "assets" / "benchmarks" / "windows-rx570.synthetic.jso
 # What each permission lets a mod do, for players. The client's own descriptions are written for its developers, so these say the same
 # from docs/modding/src/guides/grants.md in plain words. A permission without a line here keeps the client's description.
 PERMISSIONS = {
-    "terrain": "Reads the blocks around you. It can’t change them.",
+    "terrain": "Reads the blocks around you. Together with Attack reach, it can also break blocks at once, without mining them.",
     "player_state": "Reads details of your game, such as your inventory, hunger, effects, chat and ping. It can’t change them.",
     "clock": "Reads the time and time zone set on your device.",
     "environment": "Changes the time of day and weather you see, and the look of the game’s menus. Nobody else sees the difference.",
     "players": "Reads where other players near you are and which way they face, and where your camera is.",
     "camera": "Turns, tilts and moves your view, and can react when you are teleported.",
-    "item_use": "Uses the item in your hand without the game’s usual wait between uses.",
+    "item_use": "Uses the item in your hand again and again while you hold the button, without the usual short wait. Items that recharge still take their time.",
     "controls": "Sees the keys and buttons you press in the game, and can take some over. It can also add touch buttons and text boxes.",
     "hud": "Puts its own cards, labels and crosshair on your screen, and can restyle name tags, tooltips and the flash when you are hurt.",
-    "interaction": "Changes how far you can hit, up to a limit Cinnabar sets, and can press or hold attack for you.",
+    "interaction": "Changes how far you can hit, up to a limit Cinnabar sets, and can press or hold attack for you. Together with Terrain, it can also break blocks at once.",
     "movement": "Reads how you are moving, and can move and jump for you.",
     "settings": "Saves its settings in one small file on your device.",
     "render": "Adds visual effects and shapes to the world you see.",
@@ -66,7 +66,7 @@ PERMISSIONS = {
     "render_depth": "Lets its visual effects tell how far away things are.",
     "entities": "Reads where nearby animals, monsters and other creatures are. Players are not included.",
     "commands": "Asks the game to run the commands listed with it, and no others.",
-    "packet_delay": "Holds back what your game sends to the server and what the server sends back, by up to one second.",
+    "packet_delay": "Holds back what your game sends to the server and what the server sends back, by up to one second. It can also read where the server last saw you.",
     "screen": "Adds its own panel beside chests and your inventory.",
     "items": "Reads the list of items that exist in the world or server you are on.",
     "recipes": "Reads the list of recipes in the world or server you are on.",
@@ -157,18 +157,56 @@ def drop_empty_columns(table):
     return html
 
 
+# Where a long name in a table may break: after a separator and before a capital inside a word, but never inside a plain word.
+NAME_BREAKS = re.compile(r"(::|_|/|\.(?=\w)|,(?=\S)|&lt;|(?<=[a-z])(?=[A-Z]))(?=.)")
+# What two columns can hold side by side on the smallest phone: the letters of their longest pieces, and of a text worth reading.
+PAIR_LETTERS, PAIR_TEXT = 24, 40
+
+
+def break_names(table):
+    """Let the long names in a table break at their separators, so that no column needs a scroll bar or cuts a word."""
+    def cell(match):
+        """Mark the breaks in one cell: everywhere in its code, and in any name of 14 letters or more in its text."""
+        parts, code = re.split(r"(<[^>]+>)", match[2]), False
+        for at, part in enumerate(parts):
+            if part.startswith("<"):
+                code = part == "<code>" or code and part != "</code>"
+            elif code:
+                parts[at] = NAME_BREAKS.sub(r"\1<wbr>", part)
+            else:
+                parts[at] = re.sub(r"[\w:/.]{14,}", lambda name: NAME_BREAKS.sub(r"\1<wbr>", name[0]), part)
+        return match[1] + "".join(parts) + "</td>"
+    return re.sub(r"(<td\b[^>]*>)(.*?)</td>", cell, table, flags=re.S)
+
+
+def crowded(table):
+    """Whether a table of two columns is too wide, or its text too long, to stand side by side on a phone."""
+    rows = [re.findall(r"<td\b[^>]*>(.*?)</td>", row, re.S) for row in re.findall(r"<tr\b.*?</tr>", table, re.S)]
+    rows = [[unescape(re.sub(r"<[^>]+>", "", cell.replace("<wbr>", " "))) for cell in row] for row in rows if len(row) == 2]
+    longest = [max((len(piece) for row in rows for piece in re.split(r"[\s-]+", row[at])), default=0) for at in (0, 1)]
+    return sum(longest) > PAIR_LETTERS or any(len(row[1]) > PAIR_TEXT for row in rows)
+
+
 def stack_table(table):
-    """Name every cell of a table with three or more columns after its heading, so a phone can show each row as a labelled block."""
+    """
+    Prepare a table for phones, where each row becomes a block. With three or more columns every value is named after its heading.
+    Two columns only stack when they would be crowded, and then keep their heading above the blocks instead.
+    """
     names = [re.sub(r"<[^>]+>", "", name).strip() for name in re.findall(r"<th\b[^>]*>(.*?)</th>", table, re.S)]
-    if len(names) < 3:
+    if len(names) < 2 or len(names) == 2 and not crowded(table):
         return table
+    kind = "stack" if len(names) > 2 else "stack pair"
 
     def named(row):
         """Label one row's cells in order. The roles are written out because a browser drops them from a table shown as blocks."""
         labels = iter(names)
-        return re.sub(r"<td\b", lambda _: f'<td role="cell" data-label="{next(labels, "")}"', row[0]).replace("<tr>", '<tr role="row">')
+        def cell(match):
+            """Label one cell and hold its content together, so that a grid can place it beside the label."""
+            value = f'<div class="value">{match[1].strip()}</div>' if match[1].strip() else ""
+            return f'<td role="cell" data-label="{next(labels, "")}">{value}</td>'
+        return re.sub(r"<td\b[^>]*>(.*?)</td>", cell, row[0], flags=re.S).replace("<tr>", '<tr role="row">')
     head, body = table.split("</thead>", 1)
-    head = head.replace("<table>", '<table class="stack" role="table">').replace("<thead>", '<thead role="rowgroup">').replace("<tr>", '<tr role="row">')
+    head = head.replace("<table>", f'<table class="{kind}" role="table">').replace("<thead>", '<thead role="rowgroup">').replace("<tr>", '<tr role="row">')
     head = re.sub(r"<th\b", '<th role="columnheader"', head)
     return head + "</thead>" + re.sub(r"<tr>.*?</tr>", named, body, flags=re.S).replace("<tbody>", '<tbody role="rowgroup">')
 
@@ -187,7 +225,7 @@ def frame_chapters(book, footer):
         html = re.sub(r'(<label id="mdbook-sidebar-toggle"[^>]*?) aria-label="[^"]*" aria-controls="[^"]*"', r"\1", html)
         html = html.replace('id="mdbook-sidebar-toggle-anchor" class="hidden"',
                             'id="mdbook-sidebar-toggle-anchor" class="hidden" aria-label="Chapters" aria-controls="mdbook-sidebar"')
-        html = re.sub(r"<table>.*?</table>", lambda table: stack_table(drop_empty_columns(table)), html, flags=re.S)
+        html = re.sub(r"<table>.*?</table>", lambda table: stack_table(break_names(drop_empty_columns(table))), html, flags=re.S)
         html = re.sub(r"(<body[^>]*>)", lambda match: match[1] + skip, html, count=1)
         start = html.find('<nav class="nav-wrapper"')
         end = html.find("</nav>", start) + len("</nav>") if start >= 0 else -1
