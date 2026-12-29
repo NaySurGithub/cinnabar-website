@@ -112,7 +112,8 @@ async function problems(page) {
   });
 }
 
-test('every state is accessible, fits and keeps 48px targets at every width', {timeout: 120000}, async t => {
+// CI needs about 100 seconds for this on its own, and more beside the other browser file.
+test('every state is accessible, fits and keeps 48px targets at every width', {timeout: 300000}, async t => {
   const jobs = Object.entries(STATES), wrong = {};
   await Promise.all(Array.from({length: 6}, async () => {
     for (let job; (job = jobs.shift());) {

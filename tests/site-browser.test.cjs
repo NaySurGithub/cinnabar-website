@@ -1,5 +1,6 @@
 /** Checks every page of the built site in a real browser, in every state and at every width a layout changes. */
 const assert = require('node:assert/strict');
+const os = require('node:os');
 const test = require('node:test');
 const {STATES, PHONE, DESKTOP, start, open, problems} = require('./site-pages.cjs');
 
@@ -10,6 +11,8 @@ const WIDTHS = [320, 380, 390, 480, 600, 601, 700, 701, 768, 900, 901, 1024, 107
 const AXE = new Set([320, 390, 768, 1024, 1440]);
 // tests/benchmarks-browser.test.cjs covers the benchmarks page at more widths and in more states.
 const NAMES = Object.keys(STATES).filter(name => !name.startsWith('benchmarks'));
+// Only a browser that hangs should run out of time. A small CI machine shares its cores between the browser files.
+const PATIENCE = 300000, PAGES = Math.min(6, os.availableParallelism());
 let site;
 test.before(async () => { site = await start(); });
 test.after(() => site.stop());
@@ -18,11 +21,11 @@ test.after(() => site.stop());
 async function each(t, items, check) {
   if (!site.browser) return t.skip('Chrome unavailable for browser checks');
   const queue = [...items];
-  await Promise.all(Array.from({length: 6}, async () => { for (let item; (item = queue.shift());) await check(item); }));
+  await Promise.all(Array.from({length: PAGES}, async () => { for (let item; (item = queue.shift());) await check(item); }));
 }
 
 for (const [label, touch] of [['phones and tablets', true], ['desktops', false]]) {
-  test(`every state is accessible, fits, and keeps its controls large and clear on ${label}`, {timeout: 180000}, async t => {
+  test(`every state is accessible, fits, and keeps its controls large and clear on ${label}`, {timeout: PATIENCE}, async t => {
     const wrong = {};
     await each(t, NAMES, async name => {
       const page = await open(site, name, {viewport: touch ? PHONE : DESKTOP, touch});
@@ -40,7 +43,7 @@ for (const [label, touch] of [['phones and tablets', true], ['desktops', false]]
   });
 }
 
-test('answers that arrive late barely move a page', {timeout: 60000}, async t => {
+test('answers that arrive late barely move a page', {timeout: PATIENCE}, async t => {
   const shifts = {};
   await each(t, NAMES.filter(name => !STATES[name].act).flatMap(name => [[name, true], [name, false]]), async ([name, touch]) => {
     const page = await open(site, name, {viewport: touch ? PHONE : DESKTOP, touch, delay: 400});
@@ -52,7 +55,7 @@ test('answers that arrive late barely move a page', {timeout: 60000}, async t =>
   assert.deepEqual(shifts, {});
 });
 
-test('fonts that arrive late barely move a page', {timeout: 60000}, async t => {
+test('fonts that arrive late barely move a page', {timeout: PATIENCE}, async t => {
   const shifts = {};
   await each(t, Object.keys(STATES).filter(name => STATES[name].main).flatMap(name => [[name, true], [name, false]]), async ([name, touch]) => {
     const page = await open(site, name, {viewport: touch ? PHONE : DESKTOP, touch, fonts: 700});
@@ -64,7 +67,7 @@ test('fonts that arrive late barely move a page', {timeout: 60000}, async t => {
   assert.deepEqual(shifts, {});
 });
 
-test('the first screen of every page shows what the visitor came for', {timeout: 60000}, async t => {
+test('the first screen of every page shows what the visitor came for', {timeout: PATIENCE}, async t => {
   const hidden = [];
   await each(t, NAMES.filter(name => STATES[name].first && !STATES[name].act).flatMap(name => [[name, true], [name, false]]), async ([name, touch]) => {
     const page = await open(site, name, {viewport: touch ? PHONE : DESKTOP, touch});
@@ -75,7 +78,7 @@ test('the first screen of every page shows what the visitor came for', {timeout:
   assert.deepEqual(hidden, []);
 });
 
-test('every Tab stop shows a ring, on screen and clear of the header', {timeout: 90000}, async t => {
+test('every Tab stop shows a ring, on screen and clear of the header', {timeout: PATIENCE}, async t => {
   const wrong = new Set();
   await each(t, NAMES.filter(name => !STATES[name].act).flatMap(name => [[name, true], [name, false]]), async ([name, touch]) => {
     const page = await open(site, name, {viewport: touch ? PHONE : DESKTOP, touch});
@@ -103,7 +106,7 @@ test('every Tab stop shows a ring, on screen and clear of the header', {timeout:
   assert.deepEqual([...wrong], []);
 });
 
-test('nothing keeps moving for a visitor who asked for less motion', {timeout: 60000}, async t => {
+test('nothing keeps moving for a visitor who asked for less motion', {timeout: PATIENCE}, async t => {
   const moving = [];
   await each(t, ['home', 'official-mod', 'mods', 'not-found', 'dashboard', 'docs'], async name => {
     const page = await open(site, name);
