@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 
 from source import CHECKOUT, load_config
 from mdbook import binary
-from metadata import SHARE_IMAGE, SHARE_IMAGE_PATH, describe, describe_book, public_path, write_indexes
+from metadata import ORIGIN, SHARE_IMAGE, SHARE_IMAGE_PATH, describe, describe_book, public_path, write_indexes
 
 
 HERE = Path(__file__).resolve().parent
@@ -43,13 +43,18 @@ WARNING = ("Cinnabar is a non-vanilla client and still in development. Its movem
 BENCHMARK_SAMPLE = HERE / "assets" / "benchmarks" / "windows-rx570.synthetic.json"
 # Each page template and where it is published.
 PAGES = (("index.html.in", "index.html"), ("mod.html.in", "mod/index.html"), ("mods.html.in", "mods/index.html"),
-         ("benchmarks.html.in", "benchmarks/index.html"),
-         ("dashboard.html.in", "dashboard/index.html"), ("clips.html.in", "clips/index.html"), ("clip.html.in", "clip.html"),
-         ("404.html.in", "404.html"))
-# Pages search engines must not list: the not-found page, the staff dashboard and the player for unlisted clips.
-UNLISTED = {"404.html", "dashboard/index.html", "clip.html"}
-# Every clip's address shows the one player page, which reads the ID from the address.
-REDIRECTS = "/clip/* /clip 200\n"
+         ("benchmarks.html.in", "benchmarks/index.html"), ("dashboard.html.in", "dashboard/index.html"),
+         ("clips.html.in", "clips/index.html"), ("clip.html.in", "clip.html"),
+         ("profile.html.in", "profile/index.html"), ("setup.html.in", "setup/index.html"), ("404.html.in", "404.html"))
+# The profile, setup and clip templates each serve many addresses.
+UNLISTED = {"404.html", "dashboard/index.html", "profile/index.html", "setup/index.html", "clip.html"}
+# Some apps escape the @ or add a slash when they turn an address into a link.
+REWRITES = (
+    *((f"/{at}:handle{end}", "/profile/") for at in ("@", "%40") for end in ("", "/")),
+    ("/setup/*", "/setup/"),
+    ("/s/*", "/setup/"),
+    ("/clip/*", "/clip"),
+)
 
 
 def build_book(repository, output, red, header):
@@ -186,6 +191,7 @@ def build(repository, output, marketplace_backend="http"):
     red = ET.fromstring(icon).find("{http://www.w3.org/2000/svg}rect").attrib["fill"]
     header_styles = (HERE / "site-header.css").read_text(encoding="utf-8")
     replacements = {
+        "@@SITE_ORIGIN@@": ORIGIN,
         "@@THEME_COLOR@@": re.search(r"--ground: (#[0-9a-f]{6});", header_styles)[1],
         "@@DISCORD_MARK@@": (repository / INPUTS["discord_mark"]).read_text(encoding="utf-8").strip(),
         "@@RED@@": red,
@@ -221,7 +227,9 @@ def build(repository, output, marketplace_backend="http"):
         destination.write_text(page, encoding="utf-8")
     for capture in MOD_CAPTURES:
         shutil.copyfile(HERE / "assets" / "mod" / capture, output / "mod" / capture)
-    (output / "marketplace.css").write_text((HERE / "marketplace.css").read_text(encoding="utf-8").replace("@@RED@@", red), encoding="utf-8")
+    for sheet in ("marketplace.css", "profile.css"):
+        (output / sheet).write_text((HERE / sheet).read_text(encoding="utf-8").replace("@@RED@@", red), encoding="utf-8")
+    (output / "_redirects").write_text("".join(f"{path} {page} 200\n" for path, page in REWRITES), encoding="utf-8")
     shutil.copyfile(HERE / "benchmarks.css", output / "benchmarks.css")
     shutil.copyfile(HERE / "benchmarks.js", output / "benchmarks.js")
     serialized = json.dumps(capabilities, ensure_ascii=True)
@@ -231,10 +239,9 @@ def build(repository, output, marketplace_backend="http"):
     (output / "marketplace").mkdir(exist_ok=True)
     shutil.copyfile(output / "mods/index.html", output / "marketplace/index.html")
     for script in ("marketplace-core.js", "marketplace-mock.js", "marketplace-http.js",
-                   "marketplace-content.js", "marketplace-validation.js", "marketplace-page.js", "marketplace.js", "dashboard.js",
-                   "clip.js", "clips.js"):
+                   "marketplace-content.js", "marketplace-validation.js", "marketplace-page.js", "marketplace.js",
+                   "dashboard.js", "clip.js", "clips.js", "setup.js", "cosmetic-viewer.js", "profile-mock.js", "profile-view.js", "profile.js"):
         shutil.copyfile(HERE / script, output / script)
-    (output / "_redirects").write_text(REDIRECTS, encoding="utf-8")
     subprocess.run(["node", str(HERE / "build-validator.mjs"), str(output / "validator")], check=True)
     (output / "downloads.js").write_text("window.CINNABAR_DOWNLOADS = " + json.dumps(config) + ";\n")
     shutil.copyfile(HERE / "app.js", output / "app.js")
