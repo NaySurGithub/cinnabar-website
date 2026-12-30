@@ -232,6 +232,26 @@ minute. Range changes cancel older requests; empty history and errors have
 explicit messages. Hover or touch the plot to inspect a sample, or focus it and
 use the arrow, Home and End keys.
 
+## Player profiles
+
+`/@handle` shows a player's public profile and `/profile/` is the signed-in player's editor. Both are the page built from
+`profile.html.in`: `REWRITES` in `render.py` writes the `_redirects` rules that serve it at every handle. That file configures
+Cloudflare and is never served, so the deploy checks skip it. The page is `noindex` and link previews are generic, because the
+static build knows no handles.
+
+- `profile.js` runs the page, `profile-view.js` draws a profile and its original pixel banners, and `cosmetic-viewer.js`
+  draws catalog cosmetics on a plain figure. Cinnabar stores no skins, so none is shown.
+- The API's `GET /v1/me/profile` supplies the editor's choices and limits. A new banner, colour or badge also needs artwork or a
+  label in `profile-view.js`; until then a banner or colour falls back to the first one and a badge is left out.
+- Bios and names are only ever added as text nodes.
+- Moderators handle profile reports in the marketplace's staff workspace, under Profile reports.
+
+The editor uses the API’s public view to show who can see the page. Unpublish hides the saved page and keeps pending edits
+in the form. A staff note stays private. Only the optional player message appears on a hidden profile’s editor.
+
+For a local preview, build with `--marketplace-backend mock` and visit `/@BlockSmith42` or choose a sample account at
+`/profile/`. The preview uses the public cosmetics catalog. Without WebGL, item names replace the 3D view.
+
 ## Mod marketplace
 
 Open `/mods/` for category/search discovery, descriptions and galleries, an

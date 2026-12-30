@@ -138,6 +138,7 @@ class RenderTests(unittest.TestCase):
             "marketplace-validation.js", "marketplace.js", "validator",
             "benchmarks", "benchmarks.css", "benchmarks.js",
             "arcade-scene.js", "arcade-ui.js", "arcade-chart.js",
+            "profile", "profile.css", "profile.js", "profile-view.js", "profile-mock.js", "cosmetic-viewer.js", "_redirects",
             "favicon.svg", "apple-touch-icon.png", "robots.txt", "sitemap.xml", "llms.txt",
         })
         self.assertFalse((self.output / self.config["install_script"]).exists())
@@ -181,7 +182,7 @@ class RenderTests(unittest.TestCase):
             self.assertEqual(links[0].get("aria-current"),
                              "page" if route == "mod/index.html" else None)
         self.assertIn((SITE / "site-header.css").read_text(encoding="utf-8"), mod_html)
-        for route in ["index.html", "mod/index.html", "mods/index.html", "dashboard/index.html", "404.html", "docs/modding/index.html"]:
+        for route in ["index.html", "mod/index.html", "mods/index.html", "dashboard/index.html", "profile/index.html", "404.html", "docs/modding/index.html"]:
             html = (self.output / route).read_text(encoding="utf-8")
             self.assertNotIn("@@", html)
             page = Page()
@@ -198,10 +199,19 @@ class RenderTests(unittest.TestCase):
             self.assertIn("hidden", tab)
             self.assertEqual(tab.get("aria-current"), "page" if route.startswith("dashboard/") else None)
 
+    def test_player_addresses_serve_the_profile_page(self):
+        """Every /@handle address must reach the built profile page without a redirect."""
+        RENDER.build(self.repository, self.output)
+        rules = (self.output / "_redirects").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(rules, [path + " /profile/ 200" for path in ("/@:handle", "/@:handle/", "/%40:handle", "/%40:handle/")])
+        for _, page in RENDER.REWRITES:
+            self.assertTrue((self.output / page.strip("/") / "index.html").is_file())
+        self.assertNotIn("@@", (self.output / "profile.css").read_text(encoding="utf-8"))
+
     def test_benchmarks_page_is_linked_everywhere_and_complete_without_scripts(self):
         """Link the page from every header, mark it current only on itself, and publish the sample already rendered."""
         RENDER.build(self.repository, self.output)
-        for route in ["index.html", "mod/index.html", "mods/index.html", "benchmarks/index.html", "dashboard/index.html", "404.html",
+        for route in ["index.html", "mod/index.html", "mods/index.html", "benchmarks/index.html", "dashboard/index.html", "profile/index.html", "404.html",
                       "docs/modding/index.html"]:
             page = Page()
             page.feed((self.output / route).read_text(encoding="utf-8"))
