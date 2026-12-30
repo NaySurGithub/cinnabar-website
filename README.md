@@ -187,6 +187,8 @@ unchanged index costs a 304.
 
 - `rigs[].series[]` is one scene, profile and set of clients. `latest` fills the headline, scene table, chunk-flight table
   and test setup; `history` fills the charts once it has two runs. Scenes on one PC can come from different runs.
+- With all render distances chosen, a line for each other client above the headline counts the scenes where Cinnabar is faster,
+  slower or tied, from the same published verdicts. It takes at least two compared scenes, and a scene counts once.
 - `runs[]` lists recent publications with their status, commit, driver and SHA-256, and links to
   `GET /v1/benchmarks/runs/:runId`. Withheld and failed runs carry no speeds in the index, so a scene that has only those
   keeps a row with its status and a link to the run's file.

@@ -405,6 +405,44 @@ test('live results without a publication time are refused, and never dated now',
   assert.equal(benchmarks.readIndex(EMPTY).updated, null);
 });
 
+test('all render distances start with every compared scene, not only the one in the headline', async () => {
+  const lines = (value, wanted) => [...parse(show(value, wanted).overview).querySelectorAll('li')].map(words);
+  /** Three scenes at three distances, where Perlin wins all but the first. */
+  const value = index(({rigs: [{series}]}) => {
+    const [first] = series, scenes = [['vista_12', 'win'], ['vista_32', 'loss'], ['vista_96_full', 'loss']].map(([scene, verdict]) => {
+      const copy = structuredClone(first);
+      copy.scene = scene;
+      for (const row of [...copy.latest.pooled, ...copy.latest.pairs]) row.scene = scene;
+      for (const {left, right, result} of copy.latest.pairs) if (left === 'cinnabar' && right === 'perlin') result.verdict = verdict;
+      return copy;
+    });
+    series.splice(0, series.length, ...scenes);
+  });
+  const all = ['Cinnabar vs Retail Bedrock: faster in 3 scenes.', 'Cinnabar vs Perlin: faster in 1 scene, slower in 2.'];
+  assert.deepEqual(lines(value), all);
+  // One distance shows its own scenes, so it has nothing to sum up.
+  assert.equal(show(value, {distance: '12'}).overview, '');
+  // A single compared scene is already the headline.
+  assert.equal(show(index(({rigs: [{series}]}) => series.splice(1))).overview, '');
+  // The same scene with other clients counts once, by its newest run.
+  const twin = structuredClone(value), older = structuredClone(twin.rigs[0].series[1]);
+  older.clients = ['cinnabar', 'perlin'];
+  older.latest.pooled = older.latest.pooled.filter(entry => entry.client !== 'retail');
+  older.latest.pairs = older.latest.pairs.filter(pair => ![pair.left, pair.right].includes('retail'));
+  older.latest.pairs[0].result.verdict = 'win';
+  older.latest.recordedAt = '2026-12-01T00:00:00Z';
+  older.history = [];
+  twin.rigs[0].series.push(older);
+  assert.deepEqual(lines(twin), all);
+  const page = await open({reply: json(value)});
+  assert.equal(page.document.getElementById('benchmark-overview').hidden, false);
+  await page.click('[data-distance="12"]');
+  assert.equal(page.document.getElementById('benchmark-overview').hidden, true);
+  assert.match(page.text('benchmark-announcement'), /^Valley view\. Cinnabar/);
+  await page.click('[data-distance="all"]');
+  assert.match(page.text('benchmark-announcement'), /^Cinnabar vs Retail Bedrock: .*Perlin: faster in 1 scene, slower in 2\. Valley view\. Cinnabar/);
+});
+
 test('a missing comparison is called unavailable, not blamed on Cinnabar', () => {
   const drop = keep => show(index(value => { const [series] = value.rigs[0].series; series.latest.pairs = series.latest.pairs.filter(keep); }));
   const none = drop(() => false), some = drop(pair => ![pair.left, pair.right].includes('perlin'));

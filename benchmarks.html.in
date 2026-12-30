@@ -38,6 +38,7 @@
     </div>
     <div class="filters" id="benchmark-filters">@@BENCHMARK_FILTERS@@</div>
     <p class="visually-hidden" id="benchmark-announcement" role="status"></p>
+    <section class="overview" id="benchmark-overview" aria-label="All compared scenes">@@BENCHMARK_OVERVIEW@@</section>
     <section class="headline" id="benchmark-headline">@@BENCHMARK_HEADLINE@@</section>
     <nav class="jump" id="benchmark-jump" aria-label="On this page">@@BENCHMARK_JUMP@@</nav>
     <section class="section" id="benchmark-scenes">@@BENCHMARK_SCENES@@</section>

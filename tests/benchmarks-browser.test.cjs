@@ -92,7 +92,7 @@ async function problems(page) {
     const edge = document.documentElement.clientWidth, strips = node => node.closest('.keys, thead');
     const outside = all('body *').filter(node => !strips(node) && extent(node).right > edge + .5).map(name);
     const clipped = all('tbody th, tbody td, .value, .pill, button, dd, .badge').filter(node => node.scrollWidth > node.clientWidth + 1).map(name);
-    const boxes = all('.scores tbody :is(th, td), .rows tbody :is(th, td), .rows tbody :is(a, button), .digest > *, .digest-note, .lead-line > *, .evidence > *, .rows tbody small, .keys button, .facts dt, .proof > *, .pill, .value > *, .word, .notice p, .notice button, .chart figcaption, .chart li, .plot .scale, .plot .date, .headline h2, .verdict, caption > *, .jump a');
+    const boxes = all('.scores tbody :is(th, td), .rows tbody :is(th, td), .rows tbody :is(a, button), .digest > *, .digest-note, .lead-line > *, .evidence > *, .rows tbody small, .keys button, .facts dt, .proof > *, .pill, .value > *, .word, .notice p, .notice button, .chart figcaption, .chart li, .plot .scale, .plot .date, .headline h2, .verdict, .overview li, caption > *, .jump a');
     const overlap = [];
     boxes.forEach((first, at) => { for (const second of boxes.slice(at + 1)) {
       if (first.contains(second) || second.contains(first)) continue;

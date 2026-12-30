@@ -324,6 +324,23 @@
     return [...leadsOf(series).map(([client, lead]) => outcome(client, lead) + "."), ...(missing.length ? [`Comparison data unavailable for ${missing.map(client => CLIENTS[client]).join(" and ")}.`] : [])].join(" ");
   }
 
+  /** Sums up how Cinnabar did against each other client over every compared scene, so that one scene never stands for all.
+      A scene with results for several sets of clients counts once, by its newest run. */
+  function renderOverview({distance, scenes}) {
+    if (distance !== "all") return "";
+    const lines = Object.keys(CLIENTS).flatMap(client => {
+      const newest = new Map();
+      for (const series of scenes) {
+        const other = newest.get(series.id);
+        if (series.leads[client] && (!other || Date.parse(series.run.recorded) > Date.parse(other.run.recorded))) newest.set(series.id, series);
+      }
+      const verdicts = [...newest.values()].map(series => series.leads[client].verdict);
+      const parts = [["win", "faster"], ["loss", "slower"], ["tie", "tied"]].map(([key, word]) => [word, verdicts.filter(entry => entry === key).length]).filter(([, total]) => total);
+      return verdicts.length < 2 ? [] : [`<li><b>Cinnabar vs ${CLIENTS[client]}:</b> ${parts.map(([word, total], at) => `${word} in ${at ? total : count(total, "scene")}`).join(", ")}.</li>`];
+    });
+    return lines.length ? `<ul>${lines.join(" ")}</ul>` : "";
+  }
+
   function choices(name, label, options, chosen) {
     return `<div class="choice" role="group" aria-label="${esc(label)}"><p class="choice-label" aria-hidden="true">${esc(label)}</p><div class="keys">`
       + options.map(([value, title, note]) => `<button type="button" id="${name}-${esc(value)}" data-${name}="${esc(value)}" aria-pressed="${String(value) === String(chosen)}">`
@@ -547,7 +564,7 @@
       runs show before the drawer, and `answer` whether the API has yet to answer ("waiting"), did ("ready") or could not ("failed"). */
   function render(index, wanted, {files = "", recent = 5, answer = "waiting"} = {}) {
     const view = {...select(index, wanted), files, recent, answer};
-    const parts = {filters: renderFilters(view), headline: renderHeadline(view), scenes: renderScenes(view), trend: renderTrend(view), flights: renderFlights(view),
+    const parts = {filters: renderFilters(view), overview: renderOverview(view), headline: renderHeadline(view), scenes: renderScenes(view), trend: renderTrend(view), flights: renderFlights(view),
       runs: renderRuns(view), setup: renderSetup(view)};
     const charted = view.scene && view.scene.history.length > 1;
     const jumps = [["headline", "Summary"], ["scenes", "Scenes"], ["trend", "Over time"], ["flights", "Flight"], ["runs", "Runs"], ["setup", "Setup"]].filter(([name]) => parts[name] && (name !== "trend" || charted));
@@ -574,7 +591,7 @@
   /** Puts prepared parts on the page and gives focus back to the control that asked for them. */
   function paint(parts) {
     const focused = document.activeElement && document.activeElement.id;
-    for (const name of ["filters", "headline", "jump", "scenes", "trend", "flights", "runs", "setup"]) {
+    for (const name of ["filters", "overview", "headline", "jump", "scenes", "trend", "flights", "runs", "setup"]) {
       if (painted[name] === parts[name]) continue;
       painted[name] = parts[name];
       const region = element("benchmark-" + name);
@@ -602,8 +619,9 @@
     const view = draw();
     address(view);
     report(view);
-    element("benchmark-announcement").textContent = !view.scene ? element("headline-title").textContent
-      : `${view.scene.name}. ` + view.scene.clients.map(client => `${CLIENTS[client]} ${fixed(view.scene.results[client].fps, 1)} FPS`).join(", ");
+    const overview = change.distance ? element("benchmark-overview").textContent + " " : "";
+    element("benchmark-announcement").textContent = overview.trimStart() + (!view.scene ? element("headline-title").textContent
+      : `${view.scene.name}. ` + view.scene.clients.map(client => `${CLIENTS[client]} ${fixed(view.scene.results[client].fps, 1)} FPS`).join(", "));
   }
   /** Says where the numbers on screen come from and how fresh they are. Without numbers it does not mention the sample. */
   function report(view) {
