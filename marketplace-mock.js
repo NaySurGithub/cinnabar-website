@@ -7,6 +7,7 @@
   const STORAGE_KEY = "cinnabar.marketplace.preview.v4";
   const HOUR = 3600000;
   const DAY = 24 * HOUR;
+  const CLIP_LIMITS = { limit: 20, max_bytes: 50 * 1024 * 1024, max_seconds: 120 };
 
   /** Sample Xbox players with no Cinnabar account, for the preview's dashboard. */
   const SAMPLE_PLAYERS = [{ xuid: "xbox-501", gamertag: "Copper Fern" }, { xuid: "xbox-502", gamertag: "NetherNova" }];
@@ -141,7 +142,17 @@
       const account = me();
       return { account, library: account ? state.library[account.id] || [] : [], csrf: 'preview-csrf', game_online: Boolean(account?.xbox) };
     };
-    const clips = function () { return state.clips ||= []; };
+    state.clips ??= [
+      { id: 'RiverRace012', account: PERSONAS[1].id, owner: PERSONAS[1].username, title: 'River sprint finish', seconds: 18,
+        width: 1920, height: 1080, bytes: 12582912, created_at: new Date(now() - HOUR).toISOString(), reports: [] },
+      { id: 'LastJump0042', account: PERSONAS[1].id, owner: null, title: 'One block to spare', seconds: 9,
+        width: 1080, height: 1920, bytes: 5242880, created_at: new Date(now() - DAY).toISOString(),
+        reports: [{ by: PERSONAS[0].id, reason: 'private', details: 'Chat visible at the end.', at: new Date(now() - HOUR).toISOString() }] },
+    ];
+    /** Return only public fields, following username changes for attributed clips. */
+    function clipView({ id, title, owner, account, seconds, width, height, bytes, created_at }) {
+      return { id, title, owner: owner ? state.accounts[account].username : null, seconds, width, height, bytes, created_at };
+    }
     const log = function (action, target, note) {
       state.audit.unshift({ at: now(), actor: state.session, action: action, target: target, note: note || "" });
     };
@@ -208,26 +219,42 @@
       ["GET", /^\/auth\/personas$/, function () { return ok(PERSONAS); }],
       ["GET", /^\/clips\/mine$/, function () {
         if (!me()) return fail(401, 'Sign in first.');
-        return ok({ clips: clips().filter(clip => clip.account === state.session), limit: 20, max_bytes: 52428800, max_seconds: 120 });
+        return ok({ ...CLIP_LIMITS, clips: state.clips.filter(clip => clip.account === state.session).map(clipView),
+          removals: state.removals?.[state.session] });
       }],
       ["GET", /^\/clips\/reports$/, function () {
-        return staffOnly() || ok({ reports: clips().flatMap(clip => clip.reports.map(report =>
-          ({ ...report, clip_id: clip.id, title: clip.title, uploader: name(clip.account) }))) });
+        if (staffOnly() || me().suspended) return fail(me() ? 403 : 401, 'Staff only.');
+        return ok({ reports: state.clips.filter(clip => clip.account !== state.session)
+          .flatMap(clip => clip.reports.map(({ reason, details, at }) =>
+            ({ reason, details, at, clip_id: clip.id, title: clip.title, uploader: name(clip.account) })))
+          .sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) });
       }],
       ["GET", /^\/clips\/([A-Za-z0-9]{12})$/, function (_, id) {
-        const clip = clips().find(item => item.id === id);
-        return clip ? ok(clip) : fail(404, "This clip doesn't exist or was deleted.");
+        const clip = state.clips.find(item => item.id === id);
+        return clip && !state.accounts[clip.account].suspended ? ok(clipView(clip)) : fail(404, "This clip doesn't exist or was deleted.");
       }],
       ["POST", /^\/clips\/([A-Za-z0-9]{12})\/(delete|remove|reports)$/, function (body, id, action) {
-        const clip = clips().find(item => item.id === id);
+        const clip = state.clips.find(item => item.id === id);
         if (!me()) return fail(401, 'Sign in first.');
-        if (action === 'remove' && staffOnly()) return staffOnly();
+        if (action !== 'delete' && me().suspended) return fail(403, 'Your account is suspended.');
         if (!clip || (action === 'delete' && clip.account !== state.session)) return fail(404, "This clip doesn't exist or was deleted.");
         if (action === 'reports') {
+          if (clip.account === state.session) return fail(409, 'This is your own clip.');
           clip.reports = clip.reports.filter(report => report.by !== state.session)
-            .concat({ by: state.session, reason: body.reason, details: body.details });
-        } else state.clips = state.clips.filter(item => item !== clip);
-        return ok({});
+            .concat({ by: state.session, reason: body.reason, details: body.details, at: new Date(now()).toISOString() });
+          return ok({ received: true });
+        }
+        if (action === 'remove') {
+          if (staffOnly() || clip.account === state.session || (core.atLeast(state.accounts[clip.account], 'admin') && me().role !== 'owner'))
+            return fail(403, 'You cannot remove this clip.');
+          if ([...(body.reason || '').trim()].length < 5) return fail(400, 'Give a staff reason of at least five characters.');
+          state.removals ??= {};
+          const notices = state.removals[clip.account] ??= [];
+          notices.unshift({ clip_id: id, at: now(), reason: body.player_reason?.trim() || 'Contact staff if you think this is a mistake.' });
+          notices.splice(CLIP_LIMITS.limit);
+        }
+        state.clips = state.clips.filter(item => item !== clip);
+        return ok(action === 'delete' ? { deleted: true } : { removed: true });
       }],
       ["POST", /^\/auth\/preview$/, function (body) {
         const persona = PERSONAS.find(function (p) { return p.id === body.id; });
@@ -469,16 +496,18 @@
         }
         return Promise.resolve(fail(404, "Not found."));
       },
-      /** The preview stores no video files. */
-      clipVideo: function () { return ''; },
       /** Record a published clip without keeping its video. */
       publishClip: async function (file, options) {
         if (!me()) return fail(401, 'Sign in first.');
+        if (me().suspended) return fail(403, 'Your account is suspended.');
+        if (!file.size || file.size > CLIP_LIMITS.max_bytes) return fail(413, 'Choose a non-empty MP4 up to 50 MiB.');
+        if (state.clips.filter(clip => clip.account === state.session).length >= CLIP_LIMITS.limit) return fail(409, 'Delete a clip first.');
+        if (options.named && !me().username) return fail(409, 'Choose a username first.');
         const id = Array.from({ length: 12 }, () => 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random() * 36)]).join('');
         const clip = { id, account: state.session, title: options.title, owner: options.named ? me().username : null, seconds: 30,
           width: 1080, height: 1920, bytes: file.size, created_at: new Date(now()).toISOString(), reports: [] };
-        clips().unshift(clip); save();
-        return ok({ ...clip });
+        state.clips.unshift(clip); save();
+        return ok(clipView(clip));
       },
       /** Read the uploaded component for preview metadata just as the service reads live uploads. */
       submit: async function (fields, file) {

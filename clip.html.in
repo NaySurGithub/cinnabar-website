@@ -16,10 +16,10 @@
 <body>
   <a class="skip-link" href="#app">Skip to clip</a>
   @@SITE_HEADER@@
-  <div class="shell">
+  <div class="shell clip-shell">
     <div class="market-heading dashboard-heading">
       <div><h1 id="title">Clip</h1><p id="about">Recorded in Cinnabar.</p></div>
-      <div class="account" id="account"></div>
+      <a class="btn" href="/clips/">Your clips</a>
     </div>
     <div class="preview-note" id="preview-note" hidden><p><strong>Design preview</strong> · Sample clips and accounts. Nothing is saved to Cinnabar.</p></div>
     <main id="app" tabindex="-1"><p class="empty" role="status">Loading…</p></main>

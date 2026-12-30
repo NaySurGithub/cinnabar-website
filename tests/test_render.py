@@ -134,12 +134,14 @@ class RenderTests(unittest.TestCase):
             "index.html", "404.html", "downloads.js", "app.js", "activity.js", "presence.js", "history.js", "download-count.js",
             "title.png", "title-720.webp", "title-1440.webp", "docs", "mod", "assets",
             "mods", "marketplace", "marketplace.css", "marketplace-capabilities.js",
-            "marketplace-core.js", "marketplace-mock.js", "marketplace-http.js", "marketplace-content.js", "marketplace-page.js", "dashboard.js", "dashboard", "clip.js", "clip.html", "clips.js", "clips", "_redirects",
+            "marketplace-core.js", "marketplace-mock.js", "marketplace-http.js", "marketplace-content.js", "marketplace-page.js", "dashboard.js", "dashboard",
+            "clip.js", "clip.html", "clips.js", "clips", "_redirects",
             "marketplace-validation.js", "marketplace.js", "validator",
             "benchmarks", "benchmarks.css", "benchmarks.js",
             "arcade-scene.js", "arcade-ui.js", "arcade-chart.js",
             "favicon.svg", "apple-touch-icon.png", "robots.txt", "sitemap.xml", "llms.txt",
         })
+        self.assertEqual((self.output / "_redirects").read_text(encoding="utf-8"), "/clip/* /clip 200\n")
         self.assertFalse((self.output / self.config["install_script"]).exists())
 
     def test_official_mod_page_download_and_shared_navigation(self):
@@ -201,7 +203,7 @@ class RenderTests(unittest.TestCase):
     def test_benchmarks_page_is_linked_everywhere_and_complete_without_scripts(self):
         """Link the page from every header, mark it current only on itself, and publish the sample already rendered."""
         RENDER.build(self.repository, self.output)
-        for route in ["index.html", "mod/index.html", "mods/index.html", "benchmarks/index.html", "dashboard/index.html", "404.html",
+        for route in ["index.html", "mod/index.html", "mods/index.html", "benchmarks/index.html", "dashboard/index.html", "clips/index.html", "clip.html", "404.html",
                       "docs/modding/index.html"]:
             page = Page()
             page.feed((self.output / route).read_text(encoding="utf-8"))

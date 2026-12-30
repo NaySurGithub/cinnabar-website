@@ -16,7 +16,7 @@
 <body>
   <a class="skip-link" href="#app">Skip to clips</a>
   @@SITE_HEADER@@
-  <div class="shell">
+  <div class="shell clip-shell">
     <div class="market-heading dashboard-heading">
       <div><h1>Clips</h1><p>Publish a clip you exported from Cinnabar and share its link.</p></div>
       <div class="account" id="account"></div>

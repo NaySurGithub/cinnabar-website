@@ -4,7 +4,7 @@
 
   /**
    * A client for the live marketplace API. It sends the session cookie the API set after Google sign-in,
-   * and repeats the CSRF token from `GET /me` on every write. Uploads go as multipart, so the API reads the
+   * and repeats the CSRF token from `GET /me` on every write. Mod uploads go as multipart, so the API reads the
    * component's grants and hash itself.
    */
   function createHttpApi(base, fetchImpl, location) {
@@ -46,7 +46,13 @@
         const privateView = path === '/me/mods' || path.startsWith('/staff/') || path === '/submissions';
         const bodyData = response.status === 200 && !sessionResponse && !path.startsWith('/clips')
           ? (Array.isArray(data) ? data.map(item => release(item, privateView)) : release(data, privateView)) : data;
-        return { status: response.status, body: bodyData };
+        const result = { status: response.status, body: bodyData };
+        // Follow only the cursor, never an address supplied in a response header.
+        if (path === '/clips/reports' || path.startsWith('/clips/reports?')) {
+          const next = /^<\/v1\/clips\/reports\?after=(\d{1,15}\.\d{1,15})>; rel="next"$/.exec(response.headers.get('Link'));
+          if (next) result.next = next[1];
+        }
+        return result;
       },
       /** Leaves for Google sign-in, returning to this exact page. */
       signIn: function () {
@@ -54,8 +60,6 @@
       },
       /** Link to an authenticated attachment download of the exact submitted release. */
       fileUrl: function (id) { return /^[0-9]{1,12}$/.test(String(id)) ? base + '/staff/versions/' + id + '/file' : null; },
-      /** The address of a public clip's video. */
-      clipVideo: function (id) { return base + '/clips/' + id + '/video'; },
       /** Publish an MP4 the player confirmed is public. Their name is shown only when `named`. */
       publishClip: async function (file, options) {
         const query = new URLSearchParams({ public: '1', title: options.title });
