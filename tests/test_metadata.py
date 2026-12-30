@@ -20,8 +20,8 @@ RENDER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(RENDER)
 
 ORIGIN = "https://cinnabar.gg"
-# Pages kept out of search: not-found pages, the staff dashboard and the page every player profile shares.
-UNLISTED = {"404.html", "docs/modding/404.html", "dashboard/index.html", "profile/index.html"}
+# Error pages, staff tools and shared templates stay out of search.
+UNLISTED = {"404.html", "docs/modding/404.html", "dashboard/index.html", "profile/index.html", "setup/index.html"}
 # Files that repeat another page, and the address that page is indexed at.
 COPIES = {"marketplace/index.html": "/mods/", "docs/modding/introduction.html": "/docs/modding/"}
 SITE_PAGES = {"index.html": "/", "mod/index.html": "/mod/", "mods/index.html": "/mods/", "benchmarks/index.html": "/benchmarks/"}
@@ -185,6 +185,13 @@ class MetadataTests(unittest.TestCase):
         """The preview deploys to a public address with sample mods, so no page there may be indexed."""
         preview = read(self.preview_output)
         self.assertEqual(set(preview), set(self.pages))
+        for output, pages in [(self.output, self.pages), (self.preview_output, preview)]:
+            for name in ["profile/index.html", "setup/index.html"]:
+                self.assertNotIn("og:url", pages[name].meta)
+            for index in ["sitemap.xml", "robots.txt", "llms.txt"]:
+                text = (output / index).read_text(encoding="utf-8")
+                for route in ["/profile/", "/setup/", "/s/"]:
+                    self.assertNotIn(ORIGIN + route, text)
         for name, page in [*preview.items(), *((name, self.pages[name]) for name in UNLISTED)]:
             self.assertEqual(page.meta["robots"], ["noindex, follow"], name)
             self.assertNotIn("canonical", page.links, name)

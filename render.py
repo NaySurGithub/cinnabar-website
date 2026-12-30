@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 
 from source import CHECKOUT, load_config
 from mdbook import binary
-from metadata import SHARE_IMAGE, SHARE_IMAGE_PATH, describe, describe_book, public_path, write_indexes
+from metadata import ORIGIN, SHARE_IMAGE, SHARE_IMAGE_PATH, describe, describe_book, public_path, write_indexes
 
 
 HERE = Path(__file__).resolve().parent
@@ -43,14 +43,16 @@ WARNING = ("Cinnabar is a non-vanilla client and still in development. Its movem
 BENCHMARK_SAMPLE = HERE / "assets" / "benchmarks" / "windows-rx570.synthetic.json"
 # Each page template and where it is published.
 PAGES = (("index.html.in", "index.html"), ("mod.html.in", "mod/index.html"), ("mods.html.in", "mods/index.html"),
-         ("benchmarks.html.in", "benchmarks/index.html"),
-         ("dashboard.html.in", "dashboard/index.html"),
-         ("profile.html.in", "profile/index.html"), ("404.html.in", "404.html"))
-# Pages search engines must not list: the not-found page, the staff dashboard and the page every player profile shares.
-UNLISTED = {"404.html", "dashboard/index.html", "profile/index.html"}
-# Addresses that serve a page's file without redirecting, in Cloudflare's `_redirects` syntax.
+         ("benchmarks.html.in", "benchmarks/index.html"), ("dashboard.html.in", "dashboard/index.html"),
+         ("profile.html.in", "profile/index.html"), ("setup.html.in", "setup/index.html"), ("404.html.in", "404.html"))
+# The profile and setup templates each serve many addresses.
+UNLISTED = {"404.html", "dashboard/index.html", "profile/index.html", "setup/index.html"}
 # Some apps escape the @ or add a slash when they turn an address into a link.
-REWRITES = tuple((f"/{at}:handle{end}", "/profile/") for at in ("@", "%40") for end in ("", "/"))
+REWRITES = (
+    *((f"/{at}:handle{end}", "/profile/") for at in ("@", "%40") for end in ("", "/")),
+    ("/setup/*", "/setup/"),
+    ("/s/*", "/setup/"),
+)
 
 
 def build_book(repository, output, red, header):
@@ -187,6 +189,7 @@ def build(repository, output, marketplace_backend="http"):
     red = ET.fromstring(icon).find("{http://www.w3.org/2000/svg}rect").attrib["fill"]
     header_styles = (HERE / "site-header.css").read_text(encoding="utf-8")
     replacements = {
+        "@@SITE_ORIGIN@@": ORIGIN,
         "@@THEME_COLOR@@": re.search(r"--ground: (#[0-9a-f]{6});", header_styles)[1],
         "@@DISCORD_MARK@@": (repository / INPUTS["discord_mark"]).read_text(encoding="utf-8").strip(),
         "@@RED@@": red,
@@ -234,8 +237,8 @@ def build(repository, output, marketplace_backend="http"):
     (output / "marketplace").mkdir(exist_ok=True)
     shutil.copyfile(output / "mods/index.html", output / "marketplace/index.html")
     for script in ("marketplace-core.js", "marketplace-mock.js", "marketplace-http.js",
-                   "marketplace-content.js", "marketplace-validation.js", "marketplace-page.js", "marketplace.js", "dashboard.js",
-                   "cosmetic-viewer.js", "profile-mock.js", "profile-view.js", "profile.js"):
+                   "marketplace-content.js", "marketplace-validation.js", "marketplace-page.js", "marketplace.js",
+                   "dashboard.js", "setup.js", "cosmetic-viewer.js", "profile-mock.js", "profile-view.js", "profile.js"):
         shutil.copyfile(HERE / script, output / script)
     subprocess.run(["node", str(HERE / "build-validator.mjs"), str(output / "validator")], check=True)
     (output / "downloads.js").write_text("window.CINNABAR_DOWNLOADS = " + json.dumps(config) + ";\n")

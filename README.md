@@ -71,6 +71,22 @@ python3 source.py update
 python3 render.py
 ```
 
+## Shared setups
+
+The client shares `/setup/<id>` links. The website also accepts `/s/<id>` and copies the full client link.
+The renderer writes both routes alongside the player profile rules in `_redirects`.
+The page reads the 12-character ID from the path alone and calls `GET /v1/setups/<id>` without
+credentials. It shows the publisher’s gamertag and the parts they shared. **More from** requests
+`GET /v1/setups?owner=<owner>` using the opaque publisher ID. Deleted and hidden setups return 404.
+
+**Use this setup** opens `cinnabar://setup/<id>` for preview and confirmation. If the browser
+cannot open Cinnabar, use **Copy link** and paste it under Settings → Setups. Packs and mods are
+references only. Nothing is installed by the page.
+
+For a labelled sample, build with `--marketplace-backend mock` and visit
+`/setup/PreviewSetup` on the preview Worker. The sample uses no API calls or client links.
+Shared setups stay out of search, the sitemap and `llms.txt` in both builds.
+
 ## Search and link previews
 
 `metadata.py` adds each page's canonical address, Open Graph and X card tags and JSON-LD from
@@ -92,7 +108,7 @@ Chapters keep their upstream titles; their descriptions are the first unbroken r
 The Website workflow tests every PR and validates the pinned Wrangler version
 with a dry run. Pushes to `main` deploy after verification; manual dispatch deploys
 only when run on `main`. The workflow follows redirects and byte-compares every
-published file with the build. Other branches can validate without deploying.
+published file with the build. Both deploy checks skip `_redirects`, which Cloudflare consumes as routing rules.
 
 Every commit to a pull request from this repository also deploys a preview to
 <https://dev.cinnabar.gg/>, served by the separate `cinnabar-dev` Worker (`wrangler deploy --env dev`).
