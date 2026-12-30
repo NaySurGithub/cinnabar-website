@@ -346,6 +346,10 @@ test('a full library still offers deletion and a malformed limit never enables u
   const p = await page('clips', { http });
   assert.match(p.text(), /Delete a clip/);
   assert.ok(!p.document.querySelector('#clip-file'));
+  await p.press('Delete');
+  mine.clips = [];
+  await p.press('Delete for good');
+  assert.ok(p.document.querySelector('#clip-file'));
   mine.max_bytes = null;
   assert.match((await page('clips', { http })).text(), /could not load/);
 });
@@ -380,4 +384,68 @@ test('the adapter leaves attribution off unless opted in and sends deletion with
   assert.equal(init.method, 'POST');
   assert.equal(init.headers['X-Cinnabar-CSRF'], 'test');
   assert.equal(init.body, undefined);
+});
+
+test('deleting an older clip during publication keeps the upload and copies its link on completion', async () => {
+  const upload = Promise.withResolvers();
+  const mine = { ...LIMITS, clips: [CLIP] };
+  const http = liveApi('player', { publish: upload.promise, 'GET /clips/mine': { status: 200, body: mine } });
+  const p = await page('clips', { http });
+  await publish(p);
+  assert.equal(http.published.length, 1);
+  await p.press('Delete');
+  mine.clips = [];
+  await p.press('Delete for good');
+  assert.doesNotMatch(p.text(), /Triple/);
+  assert.match(p.text(), /Your clips \(0 of 20\)/);
+  assert.ok(p.document.querySelector('button[type=submit]').disabled);
+  const next = { ...CLIP, id: 'NewClip12345', title: 'New clip' };
+  mine.clips = [next];
+  upload.resolve({ status: 200, body: next });
+  await settle();
+  assert.deepEqual(p.clipboard, ['https://cinnabar.gg/clip/' + next.id]);
+  assert.match(p.text(), /Your clips \(1 of 20\)/);
+  assert.match(p.text(), /New clip/);
+  assert.doesNotMatch(p.text(), /Triple/);
+});
+
+test('replacing a refused video requires fresh publication and attribution choices', async () => {
+  const http = liveApi('player', { publish: { status: 422, body: { error: 'Too long.' } } });
+  const p = await page('clips', { http });
+  const named = p.document.querySelector('#clip-named');
+  named.checked = true;
+  await publish(p);
+  assert.equal(http.published[0].options.named, true);
+  const file = p.document.querySelector('#clip-file');
+  Object.defineProperty(file, 'files', { value: [{ size: 9, type: 'video/mp4' }] });
+  file.dispatchEvent(new p.document.defaultView.Event('change'));
+  const confirmed = p.document.querySelector('#clip-confirmed');
+  assert.equal(confirmed.checked, false);
+  assert.equal(named.checked, false);
+  await p.submit();
+  assert.equal(http.published.length, 1);
+  confirmed.checked = true;
+  await p.submit();
+  assert.equal(http.published[1].options.named, false);
+});
+
+test('a delete completed during the upload refresh cannot be undone by a stale library response', async () => {
+  const deletion = Promise.withResolvers();
+  const refresh = Promise.withResolvers();
+  const answers = { ['POST /clips/' + ID + '/delete']: deletion.promise };
+  const next = { ...CLIP, id: 'NewClip12345', title: 'New clip' };
+  const http = liveApi('player', answers);
+  const p = await page('clips', { http });
+  await p.press('Delete'); await p.press('Delete for good');
+  answers.publish = { status: 200, body: next };
+  answers['GET /clips/mine'] = refresh.promise;
+  await publish(p);
+  answers['GET /clips/mine'] = { status: 200, body: { ...LIMITS, clips: [next] } };
+  deletion.resolve({ status: 200, body: { deleted: true } });
+  await settle();
+  refresh.resolve({ status: 200, body: { ...LIMITS, clips: [next, CLIP] } });
+  await settle();
+  assert.deepEqual(p.clipboard, ['https://cinnabar.gg/clip/' + next.id]);
+  assert.match(p.text(), /New clip/);
+  assert.doesNotMatch(p.text(), /Triple/);
 });

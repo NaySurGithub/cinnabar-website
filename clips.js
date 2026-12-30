@@ -33,12 +33,16 @@
   function publishForm(limits, account) {
     if (account.suspended) return h('p', { class: 'notice' }, 'Your account is suspended. You can still delete your clips.');
     if (limits.clips.length >= limits.limit) return h('p', { class: 'notice' }, 'Delete a clip before publishing another.');
-    const file = h('input', { id: 'clip-file', type: 'file', accept: 'video/mp4', required: true });
     const title = h('input', { id: 'clip-title', maxlength: 80, autocomplete: 'off' });
     const named = h('input', { id: 'clip-named', type: 'checkbox', disabled: !account.username });
     const confirmed = h('input', { id: 'clip-confirmed', type: 'checkbox', required: true });
     const error = h('p', { class: 'field-error', role: 'alert' });
     const publish = h('button', { type: 'submit', class: 'btn primary' }, 'Publish clip');
+    const file = h('input', { id: 'clip-file', type: 'file', accept: 'video/mp4', required: true,
+      onchange: () => {
+        named.checked = confirmed.checked = false;
+        if (!publish.disabled) error.textContent = '';
+      } });
     /** Send the selected file once and leave refused uploads available for correction. */
     async function submit(event) {
       event.preventDefault();
@@ -76,8 +80,31 @@
       error, publish);
   }
 
+  /** Update the library in place so deleting a clip leaves a pending upload and its result intact. */
+  function library(clips, limit, token) {
+    const heading = h('h2', { tabindex: -1 });
+    const list = h('ul', { class: 'clip-list' }, clips.map(clip => clipRow(clip, deleted)));
+    const empty = h('p', { class: 'empty' }, 'Nothing published yet.');
+    /** Refresh after freeing a full slot or superseding a read that may still include the deleted clip. */
+    function deleted(row) {
+      if (clips.length >= limit || token !== generation) return render();
+      row.remove();
+      update();
+      heading.focus();
+    }
+    /** Count the remaining links after concurrent deletions. */
+    function update() {
+      const count = list.children.length;
+      heading.textContent = 'Your clips (' + count + ' of ' + limit + ')';
+      list.hidden = !count;
+      empty.hidden = !!count;
+    }
+    update();
+    return h('section', { class: 'gap' }, heading, list, empty);
+  }
+
   /** One of the player's clips with its link and a delete that asks once more. */
-  function clipRow(clip) {
+  function clipRow(clip, deleted) {
     const actions = h('div', { class: 'row clip-actions' });
     const copy = button('Copy link', () => copyLink(clip.id), 'btn quiet', 'copy:' + clip.id);
     const remove = button('Delete', asked, 'btn quiet', 'delete:' + clip.id);
@@ -93,7 +120,7 @@
           confirm.disabled = keep.disabled = false;
           return announce(result.body?.error || 'Please retry.', true);
         }
-        await render();
+        await deleted(actions.closest('li'));
         announce(result.status === 404 ? 'This clip is no longer available.' : 'Clip deleted. Its link no longer works.');
       }, 'btn primary', 'confirm:' + clip.id);
       actions.replaceChildren(confirm, keep);
@@ -189,10 +216,10 @@
     const staff = window.CinnabarMarket.atLeast(account, 'moderator') && !account.suspended ? reports() : null;
     const clips = limits.clips.filter(clip => validClipId(clip?.id));
     const notices = Array.isArray(limits.removals) ? limits.removals.filter(row => validClipId(row?.clip_id)) : [];
-    mount(token, publishForm(limits, account), h('section', { class: 'gap' }, h('h2', {}, 'Your clips (' + clips.length + ' of ' + limits.limit + ')'),
-      clips.length ? h('ul', { class: 'clip-list' }, clips.map(clipRow)) : h('p', { class: 'empty' }, 'Nothing published yet.'),
-      notices.map(row => h('p', { class: 'notice' }, 'Clip ' + row.clip_id + ' removed on ' + new Date(row.at).toLocaleDateString() + '. ' + row.reason))),
-    staff || '');
+    const section = library(clips, limits.limit, token);
+    section.append(...notices.map(row => h('p', { class: 'notice' },
+      'Clip ' + row.clip_id + ' removed on ' + new Date(row.at).toLocaleDateString() + '. ' + row.reason)));
+    mount(token, publishForm(limits, account), section, staff || '');
   }
 
   render();
